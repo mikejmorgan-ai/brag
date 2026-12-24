@@ -1,4 +1,5 @@
 { "name": "@brag/worker-media", "version": "0.0.0", "private": true, "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "typecheck": "tsc -p .", "start": "tsx src/main.ts" },
-  "dependencies": { "tsx": "^4", "@brag/contracts": "workspace:*", "@brag/jobs": "workspace:*", "@napi-rs/canvas": "latest" } }
+  "dependencies": { "tsx": "^4", "@brag/contracts": "workspace:*", "@brag/jobs": "workspace:*", "@napi-rs/canvas": "latest", "zod": "^4" },
+  "devDependencies": { "@brag/demo-app": "workspace:*", "playwright": "1.63.0" } }

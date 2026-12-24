@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { ReviewPage } from "@/features/production/review-page";
 import { getProject } from "@/lib/projects";
 import { getContext } from "@/lib/session";
 export const metadata: Metadata = { title: "Review & Export" };
-// OWNER: production. Replace this page; keep the route.
-export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
-  const project = await getProject(await getContext(), (await params).projectId);
-  return <><PageHeader title="Review & Export">{project.name}</PageHeader><EmptyState title="No video yet">Record scenes and generate narration first.</EmptyState></>;
+export default async function Page({ params, searchParams }: { params: Promise<{ projectId: string }>; searchParams: Promise<{ version?: string | string[] }> }) {
+  const ctx = await getContext(), version = Number((await searchParams).version);
+  return <ReviewPage ctx={ctx} project={await getProject(ctx, (await params).projectId)} chosen={Number.isInteger(version) ? version : null} />;
 }
