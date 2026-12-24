@@ -46,15 +46,15 @@ const numbers = (s: string) => (s.match(NUMBER) ?? []).map((n) => n.replace(/[,.
 const sentences = (s: string) => s.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
 const hostOf = (s: string) => { try { return new URL(/^https?:/i.test(s) ? s : `https://${s}`).host.toLowerCase(); } catch { return null; } };
 
-/** Everything the founder wrote or Brag saw. Numbers and boasts are only allowed when they appear here. */
-export function sourceText(ctx: PlanContext, extra = ""): string {
-  const b = ctx.brief;
-  return [ctx.projectName, b.audience, b.objective, b.primaryWorkflow, b.callToAction, ...b.featuresEmphasize, extra, ...ctx.evidence.filter((e) => e.status !== "inferred").map((e) => e.claim),
-    ...ctx.pages.flatMap((p) => [p.title, ...p.headings, ...p.controls, ...p.text])].join("\n");
+/** What the founder wrote, and that plus what Brag saw. Numbers and boasts need the second. Outside addresses need the first: a page can't vouch for one. */
+export interface Source { own: string; all: string }
+export function sourceText(ctx: PlanContext, extra = ""): Source {
+  const b = ctx.brief, own = [ctx.projectName, b.audience, b.objective, b.primaryWorkflow, b.callToAction, ...b.featuresEmphasize, extra].join("\n");
+  return { own, all: [own, ...ctx.evidence.filter((e) => e.status !== "inferred").map((e) => e.claim), ...ctx.pages.flatMap((p) => [p.title, ...p.headings, ...p.controls, ...p.text])].join("\n") };
 }
-export function unsupported(value: string, ctx: PlanContext, source: string): string | null {
-  const known = new Set(numbers(source)), lower = source.toLowerCase();
-  const hosts = new Set(ctx.origins.map((o) => new URL(o).host.toLowerCase()));
+export function unsupported(value: string, ctx: PlanContext, source: Source): string | null {
+  const known = new Set(numbers(source.all)), lower = source.all.toLowerCase();
+  const hosts = new Set([...ctx.origins, ...(source.own.match(ADDRESS) ?? [])].flatMap((o) => hostOf(o) ?? []));
   for (const a of value.match(ADDRESS) ?? []) { const h = hostOf(a); if (!h || (!hosts.has(h) && !hosts.has(`www.${h}`))) return `it names an address outside your app (${a.slice(0, 80)})`; }
   const n = numbers(value.replace(ADDRESS, "")).find((x) => !known.has(x));
   if (n) return `nothing Brag saw backs the number ${n}`;
@@ -66,7 +66,7 @@ const excluded = (value: string, ctx: PlanContext) => ctx.brief.featuresExclude.
 // Concepts --------------------------------------------------------------------------------------------------------------
 
 type ConceptDraft = ConceptsDraft["concepts"][number];
-function conceptProblem(c: ConceptDraft, ctx: PlanContext, source: string): string | null {
+function conceptProblem(c: ConceptDraft, ctx: PlanContext, source: Source): string | null {
   const cited = ctx.evidence.filter((e) => c.evidence.includes(e.alias));
   if (!cited.some((e) => e.status !== "inferred")) return "cites no observed finding. Cite at least one label from the findings list";
   for (const v of [c.title, c.problem, c.promise, c.hook, c.primaryWorkflow, c.payoff, c.cta, ...c.supporting]) {
@@ -107,7 +107,7 @@ function startProblem(url: string, ctx: PlanContext, fallback: string): string |
   const d = authorizeAction({ kind: "navigate", url: u.href }, { mode: "scene", allowedOrigins: ctx.origins, allowedMutations: [] }, ctx.origins[0] ?? "");
   return d.allowed ? null : "isn't in the app's authorized addresses";
 }
-function sceneProblems(s: SceneDraft, ctx: PlanContext, source: string, fallback: string): string[] {
+function sceneProblems(s: SceneDraft, ctx: PlanContext, source: Source, fallback: string): string[] {
   const out: string[] = [];
   const start = startProblem(s.startUrl, ctx, fallback); if (start) out.push(`startUrl ${start}`);
   for (const v of [s.title, s.goal, s.narration, ...s.onScreenText, ...s.steps]) {
@@ -133,7 +133,7 @@ export const checkScene = (d: SceneDraft, ctx: PlanContext, current: SceneSpec, 
   sceneProblems(d, ctx, sourceText(ctx, `${current.title}\n${current.goal}\n${current.narration}\n${current.onScreenText.join("\n")}\n${current.steps.join("\n")}\n${instruction}`), current.start.url);
 
 /** Turns a draft into a scene. What can't be backed up is taken out and flagged. */
-function settleScene(s: SceneDraft, ctx: PlanContext, source: string, fallback: string, sceneKey: string, flags: Flag[]) {
+function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: string, sceneKey: string, flags: Flag[]) {
   const flag = (t: string) => flags.push({ sceneKey, text: t.slice(0, 500) });
   const clean = (v: string) => sentences(v).filter((x) => { const why = unsupported(x, ctx, source); if (why) flag(`Brag took out "${x.slice(0, 200)}" because ${why}.`); return !why; }).join(" ");
   const keep = (list: string[]) => list.map((x) => x.trim()).filter((x) => x && clean(x) !== "");

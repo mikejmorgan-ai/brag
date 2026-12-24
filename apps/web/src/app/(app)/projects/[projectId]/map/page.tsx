@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { AssessmentView } from "@/features/planning/assessment";
+import { loadMap } from "@/features/planning/data";
 import { getProject } from "@/lib/projects";
 import { getContext } from "@/lib/session";
 export const metadata: Metadata = { title: "Application Map" };
-// OWNER: planning. Replace this page; keep the route.
 export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
-  const project = await getProject(await getContext(), (await params).projectId);
-  return <><PageHeader title="Application Map">{project.name}</PageHeader><EmptyState title="Not assessed yet">Nothing has been observed in this application.</EmptyState></>;
+  const ctx = await getContext(), project = await getProject(ctx, (await params).projectId);
+  return <><PageHeader title="Application Map">{project.name}</PageHeader><AssessmentView projectId={project.id} address={project.brief.applicationUrl} data={await loadMap(ctx, project.id)} sample={ctx.mode === "sample"} /></>;
 }

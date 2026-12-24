@@ -42,6 +42,12 @@ describe("outlines", () => {
     expect(checkOutline(outline({ narration: "All 3 contacts are here, in a list you can scan in one quick look." }), ctx())).toEqual([]);
     expect(checkOutline(outline({ narration: "It's the fastest way to do this, and it takes 2 clicks to get there now." }), ctx({ objective: "Show the fastest way, 2 clicks" }))).toEqual([]);
   });
+  it("lets the founder name an address, but not a page", () => {
+    const line = "Find it all at harbor.example, in a list you can scan in one quick look.", c = ctx();
+    c.pages[0]!.text = ["Visit harbor.example"];
+    expect(checkOutline(outline({ narration: line }), c).join()).toMatch(/outside your app/);
+    expect(checkOutline(outline({ narration: line }), { ...c, projectName: "harbor.example" })).toEqual([]);
+  });
   it("only starts scenes inside the app, whatever the draft says", () => {
     for (const startUrl of ["https://evil.example/collect", "javascript:alert(1)", "/contacts", `${APP}.evil.example/`]) {
       const d = outline({ startUrl });

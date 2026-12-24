@@ -11,6 +11,7 @@ import { InvalidOutputError, type ProviderOptions } from "../src/providers/http.
 import { createProvider, providerProblem } from "../src/providers/index.ts";
 import { xaiProvider } from "../src/providers/xai.ts";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each provider has its own request shape
 interface Seen { method: string; url: string; headers: http.IncomingHttpHeaders; body: any }
 type Reply = { status?: number; headers?: Record<string, string>; body?: string; hang?: boolean };
 const servers: http.Server[] = [];
