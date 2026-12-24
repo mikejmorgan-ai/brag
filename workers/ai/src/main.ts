@@ -1,5 +1,7 @@
-import { createWorkerDb, serve, type Handlers } from "@brag/jobs";
+import { WORKER_KINDS } from "@brag/contracts";
+import { createWorkerDb, serve } from "@brag/jobs";
+import { availability } from "./availability.ts";
+import { createHandlers } from "./handlers/index.ts";
+import { providerFromEnv } from "./providers/index.ts";
 
-/** Register a handler only when it is implemented. Unregistered kinds show "No worker online" in the app. */
-const handlers: Handlers = {};
-await serve({ db: createWorkerDb(), handlers });
+await serve({ db: createWorkerDb(), handlers: createHandlers(() => providerFromEnv()), unavailable: availability(() => providerFromEnv(), WORKER_KINDS.ai) });
