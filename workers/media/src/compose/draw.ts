@@ -1,6 +1,6 @@
 import type { Image, SKRSContext2D } from "@napi-rs/canvas";
 import type { TimelineEvent } from "@brag/contracts";
-import { FPS, readingMs, type VideoText } from "../rules.ts";
+import { FPS, readingMs, type VideoText } from "@brag/contracts/rules";
 import { captionBox } from "./captions.ts";
 import { focusRects, overlaps, project, type Shot, type View } from "./camera.ts";
 import { drawBlock, fit, type Block } from "./text.ts";

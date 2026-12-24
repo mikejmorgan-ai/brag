@@ -8,7 +8,7 @@ import { CanvasRenderer } from "../compose/canvas-renderer.ts";
 import type { Composition, Renderer } from "../compose/types.ts";
 import { hasMediaTools } from "../media/run.ts";
 import { probe } from "../media/probe.ts";
-import { cardFrames, framesToMs, TEMPLATE } from "../rules.ts";
+import { cardFrames, framesToMs, TEMPLATE } from "@brag/contracts/rules";
 import { loadInputs, type RenderInputs } from "./inputs.ts";
 import { checkRender } from "./qa.ts";
 

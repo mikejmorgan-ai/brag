@@ -8,7 +8,7 @@ import type { AppContext, LiveContext } from "@/lib/session";
 import { FundingForm, Player, RenderControls } from "./client";
 import { loadCues, loadProduction, workerFor, type Production, type RenderView } from "./data";
 import { ApprovalNotice, isActive, JobState } from "./parts";
-import { seconds } from "./rules";
+import { seconds } from "@brag/contracts/rules";
 import { clock, readiness } from "./state";
 
 const day = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";

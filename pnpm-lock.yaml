@@ -211,6 +211,16 @@ importers:
       tsx:
         specifier: ^4
         version: 4.23.16
+      zod:
+        specifier: ^4
+        version: 4.6.7
+    devDependencies:
+      '@brag/demo-app':
+        specifier: workspace:*
+        version: link:../../fixtures/demo-app
+      playwright:
+        specifier: 1.63.0
+        version: 1.63.0
 
 packages:
 

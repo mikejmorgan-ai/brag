@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { alignment, BlockedError, DURATION_LIMITS, JobError, projectBrief, renderManifest, sceneFraming, sceneSpec, timeline, type RenderManifest, type SceneSpec } from "@brag/contracts";
 import type { Db, Job } from "@brag/jobs";
-import { cardFrames, explainMisfit, fitScene, seconds, TEMPLATE, totalMs, videoText, voiceProblem, type SceneFit, type VideoText } from "../rules.ts";
+import { cardFrames, explainMisfit, fitScene, seconds, TEMPLATE, totalMs, videoText, voiceProblem, type SceneFit, type VideoText } from "@brag/contracts/rules";
 import type { Word } from "../compose/types.ts";
 
 export interface RenderScene {

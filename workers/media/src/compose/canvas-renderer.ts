@@ -5,7 +5,7 @@ import { createCanvas, ImageData, loadImage, type Canvas, type SKRSContext2D } f
 import { JobError } from "@brag/contracts";
 import { LOCAL_ONLY, probe, QUIET } from "../media/probe.ts";
 import { start } from "../media/run.ts";
-import { FPS, framesToMs } from "../rules.ts";
+import { FPS, framesToMs } from "@brag/contracts/rules";
 import { mixNarration } from "./audio.ts";
 import { buildCues } from "./captions.ts";
 import { cameraAt, highlightAt, planShots } from "./camera.ts";

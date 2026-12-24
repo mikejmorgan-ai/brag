@@ -4,7 +4,7 @@ import { overlaps } from "../compose/camera.ts";
 import { HEIGHT, SAFE, WIDTH, type RenderReport } from "../compose/types.ts";
 import { loudness, LOCAL_ONLY, probe } from "../media/probe.ts";
 import { MediaProcessError, run } from "../media/run.ts";
-import { FPS, framesToMs } from "../rules.ts";
+import { FPS, framesToMs } from "@brag/contracts/rules";
 
 export interface QaInput { report: RenderReport; expectedFrames: number; silent: boolean; captionsExpected: boolean; owned: { passed: boolean; detail: string }; current: { passed: boolean; detail: string }; signal: AbortSignal }
 const BLANK_SECONDS = 3, SAMPLE_FPS = 2, SW = 64, SH = 36;

@@ -50,7 +50,7 @@ export function JobPanel({ jobId, title, workerOnline, active }: { jobId: string
         </div>
       </div>
       {job?.status === "queued" && !workerOnline && <p className="mt-3 text-warn">No worker is online for this step, so it's waiting in the queue.</p>}
-      {job?.status === "blocked" && <p className="mt-3 text-warn">{BLOCKED_REASONS[job.blocked_code as BlockedCode] ?? job.error?.message}</p>}
+      {job?.status === "blocked" && <p className="mt-3 text-warn">{job.error?.message ?? BLOCKED_REASONS[job.blocked_code as BlockedCode]}</p>}
       {job?.status === "failed" && <p role="alert" className="mt-3 text-bad">{job.error?.message}</p>}
       {problem && <p role="status" className="mt-3 text-warn">{problem}</p>}
       {data && data.events.length > 0 && (

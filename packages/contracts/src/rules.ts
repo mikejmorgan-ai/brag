@@ -1,8 +1,8 @@
 /**
  * Pure rules shared by the media worker and the web app, so "current", "stale" and "does it fit" can never
- * mean different things on each side. No Node APIs and no runtime imports: the browser bundle uses this file.
+ * mean different things on each side. No Node APIs: the browser bundle uses this file.
  */
-import type { ProjectBrief } from "@brag/contracts";
+import type { ProjectBrief } from "./domain.ts";
 
 // Pronunciation -----------------------------------------------------------------------------
 
@@ -84,6 +84,13 @@ export function fitScene(footageMs: number, narrationMs: number | null): SceneFi
   const frames = Math.max(footageFrames, Math.ceil((need / 1000) * FPS));
   return { ok: true, speed, footageFrames, holdFrames: frames - footageFrames, frames, narrationAtMs: TIMING.leadMs };
 }
+
+/**
+ * How long to record for. The real voice comes later and may be slower than the estimate. Extra footage can be
+ * trimmed or gently sped up, but a take that's too short has to be recorded again, so this leans long.
+ */
+export const recordingSeconds = (estimatedSeconds: number, narration: string) =>
+  Math.ceil(narration.trim() ? estimatedSeconds * 1.2 + 2 : estimatedSeconds);
 
 export const seconds = (ms: number) => `${(Math.round(ms / 100) / 10).toFixed(1)} seconds`;
 /** Names the scene and the numbers, then what would fix it. */

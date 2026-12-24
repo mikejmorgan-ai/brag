@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RenderManifest } from "@brag/contracts";
-import { TEMPLATE, videoText } from "./rules";
+import { TEMPLATE, videoText } from "@brag/contracts/rules";
 import { costLine, parseVtt, readiness, renderChanges, sceneStates, type Current, type RunRow, type SceneRow, type SegmentRow } from "./state";
 
 const scene = (i: number, o: Partial<SceneRow> = {}): SceneRow => ({ key: `s${i}`, position: i, title: `Part ${i + 1}`, narration: "Open Brag now.", captureHash: `c${i}`, narrationHash: `n${i}`, onScreenText: [], ...o });

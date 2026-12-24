@@ -1,5 +1,5 @@
 import type { Alignment } from "@brag/contracts";
-import type { TextSpan } from "../rules.ts";
+import type { TextSpan } from "@brag/contracts/rules";
 
 type Word = Alignment["words"][number];
 interface Token { start: number; end: number }

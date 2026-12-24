@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { JobError } from "@brag/contracts";
 import { loudness, LOCAL_ONLY, QUIET } from "../media/probe.ts";
 import { run } from "../media/run.ts";
-import { framesToMs } from "../rules.ts";
+import { framesToMs } from "@brag/contracts/rules";
 import type { Composition } from "./types.ts";
 
 /** Common target for online video. */

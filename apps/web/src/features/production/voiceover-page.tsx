@@ -7,7 +7,7 @@ import type { AppContext } from "@/lib/session";
 import { GenerateAll, VoicePicker } from "./client";
 import { loadCatalog, loadProduction, workerFor, type JobRow, type Production } from "./data";
 import { ApprovalNotice, isActive, JobState } from "./parts";
-import { seconds } from "./rules";
+import { seconds } from "@brag/contracts/rules";
 import { costLine, type NarrationState, type SceneState } from "./state";
 
 const WHY: Record<Exclude<NarrationState, "none" | "current" | "missing">, string> = {

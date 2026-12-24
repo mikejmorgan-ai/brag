@@ -44,7 +44,7 @@ export function CaptureStudio({ studio, projectId, selected }: { studio: Extract
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             <div><h3 className="font-semibold">Steps</h3><ol className="mt-2 list-decimal space-y-1.5 pl-5 marker:text-muted">{scene.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></div>
             <div><h3 className="font-semibold">Script</h3><p className="mt-2">{scene.narration.trim() || <span className="text-muted">No narration for this scene.</span>}</p>
-              <p className="mt-3 text-sm text-muted">Aim for about {Math.round(scene.targetSeconds)} seconds.</p></div>
+              <p className="mt-3 text-sm text-muted">Aim for about {Math.round(scene.targetSeconds)} seconds. A little long is fine, because you can trim it. A take that&apos;s too short has to be recorded again.</p></div>
           </div>
         </section>
         {scene.job && <JobPanel key={scene.job.id} jobId={scene.job.id} title="Checking your take" workerOnline={workerOnline || !!workerBlocked} active={scene.job.status === "queued" || scene.job.status === "running"} />}

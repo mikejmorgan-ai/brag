@@ -1,5 +1,5 @@
 import type { FocusRegion } from "@brag/contracts";
-import { FPS } from "../rules.ts";
+import { FPS } from "@brag/contracts/rules";
 import { CAPTION } from "./captions.ts";
 import { HEIGHT, SAFE, WIDTH, type CompositionScene, type Rect } from "./types.ts";
 

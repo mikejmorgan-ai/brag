@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFrames, explainMisfit, fitScene, FPS, speak, TIMING, totalMs, videoText, voiceProblem } from "../src/rules.ts";
+import { cardFrames, explainMisfit, fitScene, FPS, recordingSeconds, speak, TIMING, totalMs, videoText, voiceProblem } from "@brag/contracts/rules";
 import { mapToWritten, wordsFromCharacters } from "../src/voice/align.ts";
 
 describe("fitting footage to narration", () => {
@@ -21,6 +21,10 @@ describe("fitting footage to narration", () => {
   it("speeds long footage up by at most a quarter", () => {
     expect(fitScene(12_000, 8000)).toMatchObject({ ok: true, holdFrames: 0 });
     expect(fitScene(16_500, 8000)).toMatchObject({ ok: true, speed: 1.25 });
+  });
+  it("suggests a recording length that fits voices slower or faster than the estimate", () => {
+    for (let talk = 2; talk <= 29; talk++) for (const pace of [0.9, 1, 1.1, 1.2])
+      expect(fitScene(recordingSeconds(talk + 1, "Words") * 1000, talk * pace * 1000), `${talk} s at ${pace}`).toMatchObject({ ok: true });
   });
   it("names the scene and the numbers when it can't fit", () => {
     const short = fitScene(5000, 9000), long = fitScene(30_000, 5000);

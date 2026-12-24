@@ -4,7 +4,7 @@ import { projectBrief, renderManifest, renderQa, sceneFraming, type JobKind, typ
 import { getWorkers, type ProjectView } from "@/lib/projects";
 import type { LiveContext } from "@/lib/session";
 import { parseVtt, renderChanges, sceneStates, type Cue, type RunRow, type SegmentRow } from "./state";
-import { videoText } from "./rules";
+import { videoText } from "@brag/contracts/rules";
 
 export interface JobRow { id: string; kind: JobKind; status: JobStatus; sceneKey: string | null; createdAt: string; message: string | null; blockedCode: string | null }
 export interface VoiceOption { id: string; name: string; language: string | null }

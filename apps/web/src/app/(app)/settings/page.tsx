@@ -10,16 +10,18 @@ export default async function Settings() {
   const workers = await getWorkers(ctx);
   const state = (kinds: readonly JobKind[]): [ok: boolean, text: string] => {
     const w = kinds.map((k) => workers.find((x) => x.kind === k));
-    if (!w.some((x) => x?.online)) return [false, "No worker is online. Jobs will wait in the queue."];
-    const why = w.find((x) => x?.unavailable)?.unavailable;
-    return why ? [false, BLOCKED_REASONS[why as BlockedCode] ?? "Unavailable"] : [true, "Worker online"];
+    if (w.length && w.every((x) => x?.online)) return [true, "Worker online"];
+    // `online` leaves out workers that reported a problem, so look for that problem before calling them offline.
+    const why = w.find((x) => x && !x.online && x.unavailable)?.unavailable;
+    return [false, why ? BLOCKED_REASONS[why as BlockedCode] ?? "Unavailable" : "No worker is online. Jobs will wait in the queue."];
   };
   const rows: [string, string, [boolean, string]][] = [
     ["Database and sign-in", "Supabase", supabaseConfig ? [true, "Connected"] : [false, BLOCKED_REASONS.database_not_configured]],
     ["Google sign-in", "Supabase Auth", googleAuthEnabled ? [true, "Shown on the sign-in page"] : [false, "Not turned on for this deployment"]],
-    ["Assessment and recording", "Browser worker", state(WORKER_KINDS.browser)],
+    ["Reading your app", "Browser worker", state(["explore"])],
     ["Planning and scripts", "Claude, Gemini, Grok or DeepSeek", state(WORKER_KINDS.ai)],
     ["Voiceover", "ElevenLabs", state(["synthesize_voice"])],
+    ["Checking recordings", "Media worker", state(["process_recording"])],
     ["Video rendering", "Media worker", state(["render_video"])],
   ];
   return (

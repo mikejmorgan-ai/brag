@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BlockedError, JobError, projectBrief, type JobResult, type SpeechResult, type TtsProvider } from "@brag/contracts";
 import { saveArtifact, type JobContext } from "@brag/jobs";
 import { loudness, probe } from "../media/probe.ts";
-import { speak } from "../rules.ts";
+import { speak } from "@brag/contracts/rules";
 import { mapToWritten } from "./align.ts";
 import { ttsUnavailable } from "./provider.ts";
 

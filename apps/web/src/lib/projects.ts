@@ -55,27 +55,3 @@ export async function getWorkers(ctx: AppContext): Promise<WorkerState[]> {
   if (error) throw new Error(error.message);
   return data.map((r) => ({ kind: r.kind, online: r.online, unavailable: r.unavailable_reason }));
 }
-
-/** Which stages have real, current results. Counted from saved rows, never assumed. */
-export async function getStages(ctx: AppContext, projectId: string) {
-  if (ctx.mode === "sample") return { map: false, concept: false, storyboard: false, approved: false, captured: false, voiced: false, rendered: false };
-  const { db } = ctx;
-  const head = { count: "exact", head: true } as const;
-  const [pages, concept, latest, renders] = await Promise.all([
-    db.from("application_pages").select("id", head).eq("project_id", projectId),
-    db.from("video_concepts").select("id", head).eq("project_id", projectId).not("selected_at", "is", null),
-    db.from("storyboard_versions").select("id,status,scenes(scene_key,capture_hash,narration_hash,narration)").eq("project_id", projectId).order("version", { ascending: false }).limit(1).maybeSingle(),
-    db.from("renders").select("storyboard_version_id").eq("project_id", projectId),
-  ]);
-  const scenes = latest.data?.scenes ?? [];
-  const [runs, voices] = scenes.length ? await Promise.all([
-    db.from("scene_runs").select("scene_key,capture_hash").eq("project_id", projectId).in("mode", ["guided", "capture"]).eq("outcome", "passed"),
-    db.from("voiceover_segments").select("scene_key,narration_hash").eq("project_id", projectId),
-  ]) : [{ data: [] }, { data: [] }];
-  return {
-    map: !!pages.count, concept: !!concept.count, storyboard: !!latest.data, approved: latest.data?.status === "approved",
-    captured: scenes.length > 0 && scenes.every((s) => runs.data?.some((r) => r.scene_key === s.scene_key && r.capture_hash === s.capture_hash)),
-    voiced: scenes.length > 0 && scenes.every((s) => !s.narration.trim() || voices.data?.some((v) => v.scene_key === s.scene_key && v.narration_hash === s.narration_hash)),
-    rendered: !!latest.data && !!renders.data?.some((r) => r.storyboard_version_id === latest.data!.id),
-  };
-}

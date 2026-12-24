@@ -1,5 +1,6 @@
 import type { BlockedCode, JobKind } from "@brag/contracts";
 import type { Handlers } from "@brag/jobs";
+import { processRecordingHandler } from "./ingest/index.ts";
 import { hasMediaTools } from "./media/run.ts";
 import { renderVideoHandler } from "./render/handler.ts";
 import { previewVoiceHandler, synthesizeVoiceHandler } from "./voice/handlers.ts";
@@ -10,6 +11,7 @@ export const mediaHandlers: Handlers = {
   synthesize_voice: synthesizeVoiceHandler({ provider }),
   preview_voice: previewVoiceHandler({ provider }),
   render_video: renderVideoHandler(),
+  process_recording: processRecordingHandler,
 };
 /** Checked at start-up and on every heartbeat, so Settings shows what is really missing. */
 export async function mediaUnavailable(): Promise<Partial<Record<JobKind, BlockedCode>>> {

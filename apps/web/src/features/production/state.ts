@@ -1,6 +1,6 @@
 import type { RenderManifest, SceneFraming } from "@brag/contracts";
 import { DURATION_LIMITS } from "@brag/contracts";
-import { explainMisfit, fitScene, seconds, speak, TEMPLATE, totalMs, voiceProblem, type SceneFit, type VideoText, type VoiceProblem } from "./rules";
+import { explainMisfit, fitScene, seconds, speak, TEMPLATE, totalMs, voiceProblem, type SceneFit, type VideoText, type VoiceProblem } from "@brag/contracts/rules";
 
 export interface SceneRow { key: string; position: number; title: string; narration: string; captureHash: string; narrationHash: string; onScreenText: string[] }
 export interface RunRow { id: string; sceneKey: string; captureHash: string; videoId: string; durationMs: number | null; framing: SceneFraming }

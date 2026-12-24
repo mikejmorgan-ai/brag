@@ -1,5 +1,5 @@
 import type { FocusRegion, TimelineEvent } from "@brag/contracts";
-import type { VideoText } from "../rules.ts";
+import type { VideoText } from "@brag/contracts/rules";
 
 export const WIDTH = 1920, HEIGHT = 1080;
 /** Text stays inside this margin on every side: about 5% of the height. */

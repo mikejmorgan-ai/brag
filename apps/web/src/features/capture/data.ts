@@ -1,5 +1,6 @@
 import "server-only";
 import { sceneFraming, sceneSpec, type SceneFraming } from "@brag/contracts";
+import { recordingSeconds } from "@brag/contracts/rules";
 import { getWorkers } from "@/lib/projects";
 import type { LiveContext } from "@/lib/session";
 import { currentRun, sceneState, type JobRow, type SceneState } from "./scene-state.ts";
@@ -63,7 +64,7 @@ export async function loadStudio(ctx: LiveContext, projectId: string): Promise<S
       const path = (open?.payload as { uploadPath?: string } | undefined)?.uploadPath;
       return {
         sceneKey: s.scene_key, number: s.position + 1, title: s.title, goal: spec.goal, startUrl: webUrl(spec.start.url), startState: spec.start.state, steps: spec.steps, narration: s.narration,
-        targetSeconds: Number(s.estimated_seconds), state: sceneState(s.capture_hash, own, ownJobs), job: open && { id: open.id, status: open.status },
+        targetSeconds: recordingSeconds(Number(s.estimated_seconds), s.narration), state: sceneState(s.capture_hash, own, ownJobs), job: open && { id: open.id, status: open.status },
         keptUpload: open && ["failed", "blocked", "canceled"].includes(open.status) && path && kept.has(path) ? path : null,
         framing: saved ? sceneFraming.catch({ trimStartMs: 0, trimEndMs: null, focus: [] }).parse({ trimStartMs: saved.trim_start_ms, trimEndMs: saved.trim_end_ms, focus: saved.focus }) : null,
         takes: own.map((r, i) => {
