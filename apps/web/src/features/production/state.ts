@@ -1,14 +1,16 @@
 import type { RenderManifest, SceneFraming } from "@brag/contracts";
 import { DURATION_LIMITS } from "@brag/contracts";
-import { explainMisfit, fitScene, seconds, speak, TEMPLATE, totalMs, voiceProblem, type SceneFit, type VideoText, type VoiceProblem } from "@brag/contracts/rules";
+import { explainMisfit, fitScene, seconds, speak, stillsIn, TEMPLATE, totalMs, voiceProblem, type SceneFit, type Span, type VideoText, type VoiceProblem } from "@brag/contracts/rules";
 
 export interface SceneRow { key: string; position: number; title: string; narration: string; captureHash: string; narrationHash: string; onScreenText: string[] }
-export interface RunRow { id: string; sceneKey: string; captureHash: string; videoId: string; durationMs: number | null; framing: SceneFraming }
+export interface RunRow { id: string; sceneKey: string; captureHash: string; videoId: string; durationMs: number | null; framing: SceneFraming; metadata?: unknown }
 export interface SegmentRow { id: string; sceneKey: string; narrationHash: string; inputText: string; voiceId: string; provider: string; artifactId: string; durationMs: number; hasTimings: boolean; characters: number; costUsd: number | null }
 export interface Brief { voiceId: string; pronunciations: { from: string; to: string }[] }
 export type NarrationState = "none" | "current" | VoiceProblem;
 export interface SceneState extends SceneRow {
   run: RunRow | null; trimmedMs: number | null;
+  /** Stretches of the trimmed footage where nothing changes. The render cuts them short. */
+  stills: Span[];
   /** What will be spoken when a pronunciation changes it; null when it's the written words. */
   spoken: string | null;
   narrationState: NarrationState;
@@ -24,16 +26,17 @@ export function sceneStates(scenes: SceneRow[], runs: RunRow[], segments: Segmen
   return scenes.map((s) => {
     const run = runs.find((r) => r.sceneKey === s.key && r.captureHash === s.captureHash) ?? null;
     const trimmedMs = run?.durationMs ? Math.min(run.framing.trimEndMs ?? run.durationMs, run.durationMs) - run.framing.trimStartMs : null;
+    const stills = run && trimmedMs !== null ? stillsIn(run.metadata, run.framing.trimStartMs, trimmedMs) : [];
     const mine = segments.filter((x) => x.sceneKey === s.key);
     const problem = (x: SegmentRow | undefined) => voiceProblem({ narration: s.narration, narration_hash: s.narrationHash },
       x && { scene_key: x.sceneKey, narration_hash: x.narrationHash, input_text: x.inputText, voice_id: x.voiceId }, brief);
     const current = mine.find((x) => problem(x) === null);
     const silentScene = !s.narration.trim();
     const narrationState: NarrationState = silentScene ? "none" : current ? "current" : problem(mine[0])!;
-    const voiced = trimmedMs !== null && (silentScene || current) ? fitScene(trimmedMs, current && !silentScene ? current.durationMs : null) : null;
-    const silent = trimmedMs !== null ? fitScene(trimmedMs, null) : null;
+    const voiced = trimmedMs !== null && (silentScene || current) ? fitScene(trimmedMs, current && !silentScene ? current.durationMs : null, stills) : null;
+    const silent = trimmedMs !== null ? fitScene(trimmedMs, null, stills) : null;
     const spoken = speak(s.narration, brief.pronunciations).text;
-    return { ...s, run, trimmedMs, spoken: spoken === s.narration.trim() ? null : spoken, narrationState, segment: silentScene ? null : current ?? mine[0] ?? null,
+    return { ...s, run, trimmedMs, stills, spoken: spoken === s.narration.trim() ? null : spoken, narrationState, segment: silentScene ? null : current ?? mine[0] ?? null,
       voicedFit: voiced?.ok ? voiced : null, silentFit: silent?.ok ? silent : null, misfit: voiced && !voiced.ok ? explainMisfit(s.position, s.title, voiced) : null };
   });
 }
@@ -55,7 +58,7 @@ export function readiness(scenes: SceneState[], brief: Brief, text: VideoText, s
     : { text: "No voice has been chosen yet.", fix: [{ at: "voiceover", label: "Choose a voice" }] });
   const fits = scenes.map((s) => (silent ? s.silentFit : s.voicedFit));
   for (const [i, s] of scenes.entries()) {
-    if (silent && s.trimmedMs !== null && !fits[i]) { const f = fitScene(s.trimmedMs, null); if (!f.ok) missing.push({ text: explainMisfit(s.position, s.title, f), fix: [{ at: "capture", label: "Trim or record again" }] }); }
+    if (silent && s.trimmedMs !== null && !fits[i]) { const f = fitScene(s.trimmedMs, null, s.stills); if (!f.ok) missing.push({ text: explainMisfit(s.position, s.title, f), fix: [{ at: "capture", label: "Trim or record again" }] }); }
     if (!silent && s.misfit) missing.push({ text: s.misfit, fix: [{ at: "storyboard", label: "Edit the narration" }, { at: "capture", label: "Trim or record again" }] });
   }
   if (!scenes.length || fits.some((f) => !f)) return { missing, plannedMs: null };

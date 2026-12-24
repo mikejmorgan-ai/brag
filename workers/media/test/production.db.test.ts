@@ -28,7 +28,7 @@ const enqueue = async (kind: JobKind, payload: object = {}, sceneKey?: string, v
 const job = async (id: string) => (await admin.from("jobs").select().eq("id", id).single()).data!;
 const go = async (kind: JobKind, payload: object = {}, sceneKey?: string, w = worker()) => { const id = await enqueue(kind, payload, sceneKey); await w.runOnce(); return job(id); };
 const setVoice = (voice_id: string) => t.db.from("project_briefs").update({ voice_id }).eq("project_id", t.projectId);
-const voiceAll = async () => { for (const s of scenes) expect((await go("synthesize_voice", { voiceId: "fixture-slt" }, s.sceneKey)).status).toBe("completed"); };
+const voiceAll = async () => { for (const s of scenes) expect((await go("synthesize_voice", { voiceId: "fixture-beep-low" }, s.sceneKey)).status).toBe("completed"); };
 
 beforeAll(async () => { await footage(); [t, other] = [await createTenant(), await createTenant()]; await seedBrand(t); scenes = demoScenes(); version = await saveApproved(t, scenes); }, 300_000);
 afterAll(async () => { await deleteTenant(t); await deleteTenant(other); });
@@ -47,20 +47,20 @@ describe("production, from recordings to a finished video", () => {
     const j = await go("preview_voice", { voiceId: "default" });
     expect(j.status).toBe("completed");
     const a = (await t.db.from("artifacts").select().eq("job_id", j.id).single()).data!;
-    expect(a).toMatchObject({ kind: "voice_preview", metadata: { voiceId: "fixture-slt", voices: [{ id: "fixture-slt" }, { id: "fixture-rms" }] } });
+    expect(a).toMatchObject({ kind: "voice_preview", metadata: { voiceId: "fixture-beep-low", voices: [{ id: "fixture-beep-low" }, { id: "fixture-beep-high" }] } });
     expect(a.duration_ms).toBeGreaterThan(2000);
     expect(await go("preview_voice", { voiceId: "gone" })).toMatchObject({ status: "failed", error: { code: "tts_voice_unavailable" } });
   });
   it("narrates one scene at a time and records exactly what was sent", async () => {
-    await setVoice("fixture-slt"); await voiceAll();
+    await setVoice("fixture-beep-low"); await voiceAll();
     const seg = (await t.db.from("voiceover_segments").select("*,artifacts!voiceover_segments_artifact_id_workspace_id_fkey(duration_ms)").eq("scene_key", scenes[1]!.sceneKey).single()).data!;
     expect(seg.input_text).toContain("Pree ya Nand");
-    expect(seg).toMatchObject({ provider: "fixture", voice_id: "fixture-slt", alignment_source: "provider", estimated_cost_usd: null, characters: seg.input_text.length });
+    expect(seg).toMatchObject({ provider: "fixture", voice_id: "fixture-beep-low", alignment_source: "provider", estimated_cost_usd: null, characters: seg.input_text.length });
     const words = (seg.alignment as { words: { text: string; endMs: number }[] }).words;
     expect(words.map((w) => w.text).join(" ")).toBe(scenes[1]!.narration);
     expect(words.at(-1)!.endMs).toBeLessThanOrEqual(seg.duration_ms); expect(seg.duration_ms).toBe(seg.artifacts!.duration_ms);
   });
-  it("renders, checks and saves a video of more than a minute", async () => {
+  it("renders, checks and saves a tight video from long takes", async () => {
     const id = await enqueue("render_video"), began = Date.now();
     await worker().runOnce();
     const wall = (Date.now() - began) / 1000, j = await job(id);
@@ -76,19 +76,21 @@ describe("production, from recordings to a finished video", () => {
     }
     const p = await probe(files["video.mp4"]!, signal());
     expect(p).toMatchObject({ video: { codec: "h264", width: 1920, height: 1080, fps: 30 }, audio: { codec: "aac" } });
-    expect(p.durationMs).toBeGreaterThan(60_000); expect(p.durationMs).toBeLessThan(180_000);
+    // The words set the length: the recordings' waiting is gone, and only the two cards and short breaths between scenes are added.
+    const spoken = (await t.db.from("voiceover_segments").select("duration_ms").eq("storyboard_version_id", version)).data!.reduce((n, v) => n + v.duration_ms, 0);
+    expect(p.durationMs).toBeGreaterThan(spoken); expect(p.durationMs).toBeLessThan(spoken + 12_000);
     expect((await loudness(files["video.mp4"]!, signal())).integrated).toBeCloseTo(-16, 0);
     // Rendering has to stay far inside the 1800 second job limit.
     console.log(`RENDER ${(p.durationMs / 1000).toFixed(1)} s of video in ${wall.toFixed(1)} s, ${(p.bytes / 1e6).toFixed(1)} MB`);
     expect(wall).toBeLessThan(600);
 
-    // Frames come from the recordings: the app's own dark green sidebar is on screen in every scene, the brand color on the opening.
+    // Frames come from the recordings: the app's own dark green sidebar is on screen in every scene, the brand's gradient on the opening.
     const pixel = async (at: number, x: number, y: number) => [...(await run("ffmpeg", ["-v", "error", "-nostdin", "-ss", String(at), "-i", files["video.mp4"]!, "-frames:v", "1", "-vf", `crop=2:2:${x}:${y},scale=1:1,format=rgb24`, "-f", "rawvideo", "-"], { signal: signal() })).stdout];
     const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 14);
-    expect(near(await pixel(1.5, 40, 40), [0x10, 0x20, 0x1e])).toBe(true);
+    expect(near(await pixel(1.5, 960, 1040), [0, 0, 0])).toBe(false);
     const meta = (await t.db.from("artifacts").select("metadata").eq("id", r.video_artifact_id).single()).data!.metadata as { sceneStartsMs: number[] };
     expect(meta.sceneStartsMs).toHaveLength(5);
-    for (const ms of meta.sceneStartsMs) expect(near(await pixel(ms / 1000 + 0.6, 12, 700), [0x16, 0x3a, 0x3a])).toBe(true);
+    for (const ms of meta.sceneStartsMs) expect(near(await pixel(ms / 1000 + 0.35, 210, 700), [0x16, 0x3a, 0x3a])).toBe(true);
 
     const { readFile } = await import("node:fs/promises");
     expect(await readFile(files["captions.srt"]!, "utf8")).toMatch(/^1\n00:00:0\d,\d{3} --> /); expect(await readFile(files["captions.vtt"]!, "utf8")).toContain("Priya Nand");
@@ -149,14 +151,14 @@ describe("production, from recordings to a finished video", () => {
     const edited = scenes.map((s, i) => (i === 3 ? { ...s, narration: "Jordan is on the list now." } : s));
     version = await saveApproved(t, edited, version);
     expect(await go("render_video")).toMatchObject({ blocked_code: "missing_narration", error: { message: 'These scenes need current narration: Scene 4, "See it in the list".' } });
-    await setVoice("fixture-rms");
+    await setVoice("fixture-beep-high");
     expect((await go("render_video")).error).toMatchObject({ message: expect.stringMatching(/Scene 1.*Scene 2.*Scene 3.*Scene 4.*Scene 5/) });
-    await setVoice("fixture-slt");
+    await setVoice("fixture-beep-low");
   });
   it("reports narration that can't fit its footage, with the scene and the numbers", async () => {
     scenes = scenes.map((s, i) => (i === 3 ? { ...s, narration: "Back in the list you can see that the new contact is there. ".repeat(6).trim() } : s));
     version = await saveApproved(t, scenes, version);
-    expect((await go("synthesize_voice", { voiceId: "fixture-slt" }, scenes[3]!.sceneKey)).status).toBe("completed");
+    expect((await go("synthesize_voice", { voiceId: "fixture-beep-low" }, scenes[3]!.sceneKey)).status).toBe("completed");
     expect(await go("render_video")).toMatchObject({ status: "blocked", blocked_code: "timing_mismatch", error: { message: expect.stringMatching(/^Scene 4, "See it in the list": the narration runs [\d.]+ seconds and the footage runs [\d.]+ seconds\. Shorten the narration or record at least [\d.]+ seconds more\.$/) } });
   });
 });

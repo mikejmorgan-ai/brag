@@ -52,7 +52,7 @@ test("voice, render, review, download, funding review and staleness", async ({ p
     await expect(async () => { await page.reload(); await expect(page.getByRole("button", { name: "Load voices" })).toBeEnabled({ timeout: 1000 }); }).toPass({ timeout: 30_000 });
     await page.getByRole("button", { name: "Load voices" }).click();
     await expect(page.getByLabel("Voice", { exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("These are test voices from a development fixture.")).toBeVisible();
+    await expect(page.getByText("This is test narration for development.")).toBeVisible();
     await page.getByRole("button", { name: "Use this voice" }).click();
     await expect(page.getByRole("button", { name: "In use" })).toBeVisible();
   });
@@ -82,7 +82,7 @@ test("voice, render, review, download, funding review and staleness", async ({ p
     await expect(page.getByText("A render is already in progress.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Version 1", exact: true }).first()).toBeVisible({ timeout: 360_000 });
     const video = page.locator("video");
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration), { timeout: 20_000 }).toBeGreaterThan(60);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration), { timeout: 20_000 }).toBeGreaterThan(30);
     expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1920, 1080]);
     await page.getByRole("list", { name: "Jump to a scene" }).getByRole("button").nth(1).click();
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(10);
@@ -106,7 +106,7 @@ test("voice, render, review, download, funding review and staleness", async ({ p
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByText("Confirm that we may view this video")).toBeVisible();
     await expect(page.getByLabel("Company")).toHaveValue("Harbor");
-    await page.getByRole("checkbox").check();
+    await page.getByRole("checkbox", { name: /^AI Venture Holdings may view/ }).check();
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByText("Sent. Nobody has started reviewing it yet.")).toBeVisible();
     await shot(page, "funding");

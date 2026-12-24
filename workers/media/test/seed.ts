@@ -1,15 +1,24 @@
 /** Puts real recordings of the FIXTURE demo app into a project through the real queue, as the recording worker will. */
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, SceneSpec } from "@brag/contracts";
 import { Runner, saveArtifact, type Handlers } from "@brag/jobs";
+import { findStills } from "../src/ingest/media.ts";
 import { footage, readFootage, takeSpec, TAKES } from "./footage.ts";
 
 type Client = SupabaseClient<Database>;
 export interface Target { db: Client; workspaceId: string; projectId: string }
 const check = <T>(r: { data: T; error: { message: string } | null }): NonNullable<T> => { if (r.error || r.data === null) throw new Error(r.error?.message ?? "No data"); return r.data as NonNullable<T>; };
 
+/** Measured the way the recording worker does. */
+async function stillsOf(file: string, durationMs: number) {
+  const cwd = await mkdtemp(join(tmpdir(), "brag-seed-"));
+  try { return await findStills({ ffmpeg: "ffmpeg", ffprobe: "ffprobe" }, file, durationMs, { signal: AbortSignal.timeout(120_000), cwd }); } finally { await rm(cwd, { recursive: true, force: true }); }
+}
 export async function seedBrand(t: Target) {
   // A dark mark on a transparent ground: on this dark brand color it needs the light plate.
   const c = createCanvas(300, 90), x = c.getContext("2d");
@@ -33,7 +42,7 @@ export async function seedRecordings(t: Target, admin: Client, versionId: string
   const files = await footage(), byKey = new Map(scenes.map((s, i) => [s.sceneKey, TAKES[i]!]));
   const handlers: Handlers = { process_recording: async ({ db, job }) => {
     const take = byKey.get(job.scene_key!)!, { body, durationMs } = await readFootage(files[take.id]!);
-    const a = await saveArtifact(db, job, { kind: "scene_video", body, mimeType: "video/mp4", width: 1920, height: 1080, durationMs });
+    const a = await saveArtifact(db, job, { kind: "scene_video", body, mimeType: "video/mp4", width: 1920, height: 1080, durationMs, metadata: { stills: await stillsOf(files[take.id]!, durationMs) } });
     const s = check(await db.from("scenes").select("capture_hash").eq("storyboard_version_id", job.storyboard_version_id!).eq("scene_key", job.scene_key!).single());
     const run = check(await db.from("scene_runs").insert({ workspace_id: job.workspace_id, project_id: job.project_id, job_id: job.id, storyboard_version_id: job.storyboard_version_id!, scene_key: job.scene_key!, capture_hash: s.capture_hash, mode: "guided", outcome: "passed", video_artifact_id: a.id, started_at: new Date().toISOString() }).select().single());
     check(await t.db.from("scene_framing").insert({ scene_run_id: run.id, workspace_id: t.workspaceId, focus: take.focus.map((f) => ({ highlight: false, ...f, endMs: Math.min(f.endMs, durationMs) })) }).select().single());

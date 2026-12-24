@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { alignment, BlockedError, DURATION_LIMITS, JobError, projectBrief, renderManifest, sceneFraming, sceneSpec, timeline, type RenderManifest, type SceneSpec } from "@brag/contracts";
 import type { Db, Job } from "@brag/jobs";
-import { cardFrames, explainMisfit, fitScene, seconds, TEMPLATE, totalMs, videoText, voiceProblem, type SceneFit, type VideoText } from "@brag/contracts/rules";
+import { cardFrames, explainMisfit, fitScene, seconds, stillsIn, TEMPLATE, totalMs, videoText, voiceProblem, type SceneFit, type VideoText } from "@brag/contracts/rules";
 import type { Word } from "../compose/types.ts";
 
 export interface RenderScene {
@@ -55,7 +55,7 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
 
   const artifactIds = [...found.map((x) => x.run!.video_artifact_id!), ...voices.flatMap((x) => (x ? [x.artifact_id] : []))];
   const [artifacts, framings] = await Promise.all([
-    db.from("artifacts").select("id,kind,bytes,duration_ms,width,height").match(own).not("verified_at", "is", null).in("id", artifactIds),
+    db.from("artifacts").select("id,kind,bytes,duration_ms,width,height,metadata").match(own).not("verified_at", "is", null).in("id", artifactIds),
     db.from("scene_framing").select("scene_run_id,trim_start_ms,trim_end_ms,focus").eq("workspace_id", job.workspace_id).in("scene_run_id", found.map((x) => x.run!.id)),
   ]);
   if (artifacts.error || framings.error) throw fail();
@@ -70,7 +70,7 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
     const framing = sceneFraming.safeParse(row ? { trimStartMs: row.trim_start_ms, trimEndMs: row.trim_end_ms, focus: row.focus } : {});
     if (!framing.success) throw new JobError("framing_invalid", `${name(r)}: its trim or focus settings are invalid. Set them again on the Record page.`);
     const trimmedMs = Math.min(framing.data.trimEndMs ?? video.duration_ms, video.duration_ms) - framing.data.trimStartMs;
-    const fit = fitScene(trimmedMs, seg ? seg.duration_ms : null);
+    const fit = fitScene(trimmedMs, seg ? seg.duration_ms : null, stillsIn(video.metadata, framing.data.trimStartMs, trimmedMs));
     if (!fit.ok) { misfits.push(explainMisfit(r.position, r.title, fit)); return []; }
     return [{
       position: r.position, spec: sceneSpec.parse(r.spec), captureHash: r.capture_hash, narrationHash: r.narration_hash, framing: framing.data, fit, trimmedMs,

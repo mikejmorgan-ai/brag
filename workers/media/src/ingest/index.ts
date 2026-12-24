@@ -100,7 +100,7 @@ export function createProcessRecordingHandler(tools: Tools = TOOLS) {
       signal.throwIfAborted();
       const artifact = await saveArtifact(db, job, {
         kind: "scene_video", body: await readFile(video.path), mimeType: "video/mp4", width: OUTPUT.width, height: OUTPUT.height, durationMs: video.durationMs,
-        metadata: { mode: "guided", source: { ...source, bytes }, blankSpans: video.blank.map((b) => ({ ...b })) },
+        metadata: { mode: "guided", source: { ...source, bytes }, blankSpans: video.blank.map((b) => ({ ...b })), stills: video.stills },
       });
       let sceneRunId: string;
       try { sceneRunId = await saveRun({ outcome: "passed", video_artifact_id: artifact.id }); }

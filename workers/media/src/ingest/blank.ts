@@ -29,3 +29,41 @@ export function findBlankSpans(samples: Uint8Array, durationMs: number): { blank
   }
   return { blank, blankShare: count ? total / count : 1 };
 }
+
+/** Enough to place a click within a tenth of a second. */
+export const MOTION = { width: 320, height: 180, fps: 10 } as const;
+/** Longer than a text cursor's blink or a spinner's turn, so neither counts as something happening. */
+const REMEMBER = 13;
+const MIN_STILL_MS = 500;
+
+/** True when only a pixel or two differ, which is compression noise. */
+export function samePicture(a: Uint8Array, b: Uint8Array): boolean {
+  let changed = 0;
+  for (let i = 0; i < a.length; i++) { const d = a[i]! - b[i]!; if ((d > 12 || d < -12) && ++changed > 1) return false; }
+  return true;
+}
+/** Finds stretches that show nothing new. A picture seen in the last second isn't new. Feed it frames in order. */
+export class StillFinder {
+  readonly #seen: Uint8Array[] = [];
+  readonly #spans: [number, number][] = [];
+  #index = 0; #start = 0;
+  push(frame: Uint8Array) {
+    const known = this.#seen.findLastIndex((f) => samePicture(f, frame));
+    if (known < 0) { this.#end(); this.#start = this.#index; }
+    else this.#seen.splice(known, 1);
+    this.#seen.push(Uint8Array.from(frame));
+    if (this.#seen.length > REMEMBER) this.#seen.shift();
+    this.#index++;
+  }
+  #end() {
+    const from = (this.#start * 1000) / MOTION.fps, to = ((this.#index - 1) * 1000) / MOTION.fps;
+    if (to - from >= MIN_STILL_MS) this.#spans.push([from, to]);
+  }
+  finish(durationMs: number): [number, number][] {
+    this.#end();
+    const last = this.#spans.at(-1);
+    // The last sample stands for the rest of the footage.
+    if (last && durationMs - last[1] < 2000 / MOTION.fps) last[1] = durationMs;
+    return this.#spans.filter(([from, to]) => to <= durationMs && to > from);
+  }
+}

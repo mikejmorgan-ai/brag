@@ -68,21 +68,22 @@ export function GenerateAll({ projectId, versionId, voiceId, scenes, label }: { 
 const HREF = { capture: "/capture", voiceover: "/voiceover", storyboard: "/storyboard", project: "" } as const;
 type Plan = { missing: Missing[]; length: string | null };
 export function RenderControls({ projectId, versionId, voiced, silent, unavailable, active, again, hasNarration }: { projectId: string; versionId: string; voiced: Plan; silent: Plan; unavailable: string | null; active: boolean; again: boolean; hasNarration: boolean }) {
-  const [quiet, setQuiet] = useState(false);
+  const [quiet, setQuiet] = useState(false), [music, setMusic] = useState(true);
   const { missing, length } = quiet ? silent : voiced;
-  const options = [[false, "With narration", "The voice you chose, with captions where the provider sent word timings."], [true, "Without a voice", "Footage, labels and your brand only. No narration and no captions."]] as const;
+  const options = [[false, "With narration", "The voice you chose, with captions where the provider sent word timings."], [true, "Without a voice", "Footage, labels and your brand only. No narration or captions."]] as const;
   return (
     <div>
       {hasNarration && <fieldset><legend className="mb-2 font-semibold">Sound</legend><div className="grid gap-3 sm:grid-cols-2">{options.map(([v, label, hint]) => (
         <label key={label} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 ${quiet === v ? "border-accent bg-raised" : "border-line-strong"}`}>
           <input type="radio" name="sound" className="mt-1.5 accent-accent" checked={quiet === v} onChange={() => setQuiet(v)} /><span><span className="block font-semibold">{label}</span><span className="text-sm text-muted">{hint}</span></span>
         </label>))}</div></fieldset>}
+      <label className="mt-4 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1.5 accent-accent" checked={music} onChange={(e) => setMusic(e.target.checked)} /><span><span className="block font-semibold">Background music</span><span className="text-sm text-muted">An upbeat track made by Brag, turned down while the voice speaks.</span></span></label>
       {missing.length > 0 && <div className="mt-6"><h3 className="font-semibold">Before you can render</h3>
         <ul className="mt-2 space-y-3">{missing.map((m) => <li key={m.text} className="border-l-2 border-warn/60 pl-4"><p>{m.text}</p>
           <p className="mt-1 flex flex-wrap gap-x-5">{m.fix.map((f) => <Link key={f.at} href={`/projects/${projectId}${HREF[f.at]}`} className="py-1 text-[#9dbbff] underline underline-offset-4 hover:text-white">{f.label}</Link>)}</p></li>)}</ul></div>}
       {unavailable && <p className="mt-6 text-warn">{unavailable}</p>}
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <StartJobButton key={String(quiet)} label={again ? "Render a new version" : "Render video"} disabled={active || !!unavailable || missing.length > 0} projectId={projectId} kind="render_video" payload={{ silent: quiet }} storyboardVersionId={versionId} />
+        <StartJobButton key={`${quiet}-${music}`} label={again ? "Render a new version" : "Render video"} disabled={active || !!unavailable || missing.length > 0} projectId={projectId} kind="render_video" payload={{ silent: quiet, music }} storyboardVersionId={versionId} />
         {length && <p className="text-muted">{active ? "A render is already in progress." : `About ${length} long, 1920 × 1080.`}</p>}
       </div>
     </div>

@@ -1,26 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { cardFrames, explainMisfit, fitScene, FPS, recordingSeconds, speak, TIMING, totalMs, videoText, voiceProblem } from "@brag/contracts/rules";
+import { cardFrames, explainMisfit, fitScene, FPS, outAt, recordingSeconds, sourceAt, speak, stillsIn, TIMING, totalMs, videoText, voiceProblem } from "@brag/contracts/rules";
 import { mapToWritten, wordsFromCharacters } from "../src/voice/align.ts";
 
+const speeds = (r: ReturnType<typeof fitScene>) => (r.ok ? r.pace.map((p) => (p.toMs - p.fromMs) / p.outMs) : []);
 describe("fitting footage to narration", () => {
   it("keeps natural speed when they already match", () => {
-    expect(fitScene(9000, 8000)).toMatchObject({ ok: true, speed: 1, footageFrames: 270, holdFrames: 0, frames: 270 });
+    const f = fitScene(9000, 8550);
+    expect(f).toMatchObject({ ok: true, footageFrames: 270, holdFrames: 0, frames: 270, narrationAtMs: 200 }); expect(speeds(f)).toEqual([1]);
   });
-  it("holds the last frame briefly when narration is a little longer, and never slows footage down", () => {
-    const f = fitScene(7000, 8000);
-    expect(f).toMatchObject({ ok: true, speed: 1, holdFrames: 51 });
-    for (let foot = 1000; foot < 60_000; foot += 700) for (let talk = 500; talk < 40_000; talk += 900) {
-      const r = fitScene(foot, talk);
+  it("cuts still stretches first, plays the rest at 1.5x, and gives spare time to the result at the end", () => {
+    const f = fitScene(14_000, 6000, [[0, 3000], [5000, 7000], [10_000, 14_000]]);
+    if (!f.ok) throw new Error("expected a fit");
+    expect(f.pace.map((p) => Math.round(p.outMs))).toEqual([280, 1333, 280, 2000, 2557]);
+    expect(f.frames).toBe(194); expect(f.holdFrames).toBeLessThanOrEqual(1);
+  });
+  it("holds the last frame briefly when there is nothing else to give, and never slows footage down", () => {
+    expect(fitScene(7000, 8000)).toMatchObject({ ok: true, holdFrames: 44 });
+    for (const still of [false, true]) for (let foot = 1000; foot < 60_000; foot += 700) for (let talk = 500; talk < 40_000; talk += 900) {
+      const r = fitScene(foot, talk, still ? [[0, foot * 0.2], [foot * 0.6, foot]] : []);
       if (!r.ok) continue;
-      expect(r.speed).toBeGreaterThanOrEqual(1); expect(r.speed).toBeLessThanOrEqual(TIMING.maxSpeed);
+      for (const s of speeds(still ? { ...r, pace: [r.pace[1]!] } : r)) { expect(s).toBeGreaterThanOrEqual(0.9999); expect(s).toBeLessThanOrEqual(TIMING.maxSpeed + 1e-6); }
+      expect(r.pace[0]!.fromMs).toBe(0); expect(r.pace.at(-1)!.toMs).toBe(foot);
       expect(r.holdFrames).toBeLessThanOrEqual(Math.ceil((TIMING.maxHoldMs / 1000) * FPS) + 1);
       // The last word always finishes inside its own scene.
       expect((r.frames / FPS) * 1000).toBeGreaterThanOrEqual(r.narrationAtMs + talk);
     }
   });
-  it("speeds long footage up by at most a quarter", () => {
-    expect(fitScene(12_000, 8000)).toMatchObject({ ok: true, holdFrames: 0 });
-    expect(fitScene(16_500, 8000)).toMatchObject({ ok: true, speed: 1.25 });
+  it("doubles the speed at most", () => {
+    const f = fitScene(19_000, 8000);
+    expect(f).toMatchObject({ ok: true, holdFrames: 0 }); expect(speeds(f)).toEqual([2]);
+  });
+  it("maps moments between the recording and the scene, both ways", () => {
+    const f = fitScene(14_000, 6000, [[0, 3000], [5000, 7000], [10_000, 14_000]]);
+    if (!f.ok) throw new Error("expected a fit");
+    expect(outAt(f.pace, 3000)).toBeCloseTo(280); expect(outAt(f.pace, 4500)).toBeCloseTo(1280);
+    for (let ms = 0; ms <= 14_000; ms += 130) expect(sourceAt(f.pace, outAt(f.pace, ms))).toBeCloseTo(ms, 3);
+    expect(sourceAt(f.pace, 1e6)).toBe(14_000);
+  });
+  it("reads measured still stretches, cut to the trim, and ignores anything malformed", () => {
+    expect(stillsIn({ stills: [[0, 1000], [2000, 5000], [8000, 9000]] }, 500, 4000)).toEqual([[0, 500], [1500, 4000]]);
+    for (const bad of [null, {}, { stills: "x" }, { stills: [[1]] }, { stills: [["a", 2]] }]) expect(stillsIn(bad, 0, 5000)).toEqual([]);
   });
   it("suggests a recording length that fits voices slower or faster than the estimate", () => {
     for (let talk = 2; talk <= 29; talk++) for (const pace of [0.9, 1, 1.1, 1.2])
@@ -28,9 +47,9 @@ describe("fitting footage to narration", () => {
   });
   it("names the scene and the numbers when it can't fit", () => {
     const short = fitScene(5000, 9000), long = fitScene(30_000, 5000);
-    expect(short).toMatchObject({ ok: false, reason: "footage_short", offByMs: 2700 });
+    expect(short).toMatchObject({ ok: false, reason: "footage_short", offByMs: 2450 });
     if (short.ok || long.ok) throw new Error("expected a misfit");
-    expect(explainMisfit(1, "Add a contact", short)).toBe('Scene 2, "Add a contact": the narration runs 9.0 seconds and the footage runs 5.0 seconds. Shorten the narration or record at least 2.7 seconds more.');
+    expect(explainMisfit(1, "Add a contact", short)).toBe('Scene 2, "Add a contact": the narration runs 9.0 seconds and the footage runs 5.0 seconds. Shorten the narration or record at least 2.5 seconds more.');
     expect(explainMisfit(0, "Tour", long)).toContain("Trim at least");
     // Following the advice has to work.
     expect(fitScene(5000 + short.offByMs, 9000).ok).toBe(true); expect(fitScene(30_000 - long.offByMs, 5000).ok).toBe(true);

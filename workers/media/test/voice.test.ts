@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ElevenLabsProvider } from "../src/voice/elevenlabs.ts";
+import { ElevenLabsProvider, voiceSettings } from "../src/voice/elevenlabs.ts";
 import { FixtureTtsProvider } from "../src/voice/fixture.ts";
 import { createTtsProvider, ttsUnavailable } from "../src/voice/provider.ts";
 import { children, hasMediaTools, run } from "../src/media/run.ts";
@@ -30,7 +30,8 @@ describe("ElevenLabs adapter", () => {
     reply = json(200, good, { "character-cost": "12" });
     const r = await say();
     expect(seen[0]).toMatchObject({ url: "/v1/text-to-speech/a%2Fb%3Fc/with-timestamps?output_format=mp3_44100_128", key: "test-key" });
-    expect(JSON.parse(seen[0]!.body)).toEqual({ text: "Hi you", model_id: "test-model" });
+    expect(JSON.parse(seen[0]!.body)).toEqual({ text: "Hi you", model_id: "test-model", voice_settings: { stability: 0.4, similarity_boost: 0.8, speed: 1.1 } });
+    expect(voiceSettings("eleven_multilingual_v2")).toMatchObject({ speed: 1.1, style: 0.35 });
     expect(r).toMatchObject({ mimeType: "audio/mpeg", characters: 6, estimatedCostUsd: null, config: { model: "test-model", outputFormat: "mp3_44100_128", billedCharacters: 12 } });
     expect(r.alignment?.words).toEqual([{ text: "Hi", startMs: 0, endMs: 200 }, { text: "you", startMs: 300, endMs: 600 }]);
     expect(JSON.stringify(r.config)).not.toContain("test-key");
@@ -102,15 +103,20 @@ describe("choosing a provider", () => {
   });
 });
 
-describe("fixture voice", () => {
-  it("speaks real sound whose timings match where the sound is", async () => {
-    const r = await new FixtureTtsProvider().synthesize({ text: "Open the list. Then stop.", voiceId: "fixture-slt", signal: AbortSignal.timeout(30_000) });
+describe("test narration", () => {
+  it("makes real sound whose timings match where the sound is", async () => {
+    const r = await new FixtureTtsProvider().synthesize({ text: "Open the list. Then stop.", voiceId: "fixture-beep-low", signal: AbortSignal.timeout(30_000) });
     const pcm = new Int16Array(r.audio.buffer.slice(44)), level = (from: number, to: number) => { const s = pcm.slice(from * 16, to * 16); return Math.sqrt(s.reduce((n, v) => n + v * v, 0) / Math.max(1, s.length)); };
     const w = r.alignment!.words;
     expect(w.map((x) => x.text)).toEqual(["Open", "the", "list.", "Then", "stop."]);
     for (const x of w) expect(level(x.startMs, x.endMs)).toBeGreaterThan(300);
     expect(level(w[2]!.endMs + 5, w[3]!.startMs - 5)).toBe(0);
   });
+});
+
+it("never uses a built-in speech synthesizer", () => {
+  const src = new URL("../src/", import.meta.url).pathname;
+  for (const f of readdirSync(src, { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".ts"))) expect(readFileSync(src + f, "utf8"), f).not.toMatch(/flite|espeak|festival|pico2wave/i);
 });
 
 describe("media processes", () => {

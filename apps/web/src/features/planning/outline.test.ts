@@ -45,5 +45,5 @@ describe("scenes", () => {
     expect(newScene(APP)).toMatchObject({ title: "", steps: [""], start: { url: APP } });
     expect(storyboard.safeParse({ title: "T", scenes: [s, c] }).success).toBe(true);
   });
-  it("counts time at speaking pace", () => { expect(sceneSeconds("word ".repeat(50))).toBe(21); expect(sceneSeconds("")).toBe(3); expect(clock(59.6)).toBe("1:00"); expect(clock(75)).toBe("1:15"); });
+  it("counts time at speaking pace", () => { expect(sceneSeconds("word ".repeat(50))).toBeCloseTo(19.2, 1); expect(sceneSeconds("")).toBe(3); expect(clock(59.6)).toBe("1:00"); expect(clock(75)).toBe("1:15"); });
 });

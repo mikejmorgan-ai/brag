@@ -28,7 +28,7 @@ describe("readiness", () => {
   const ready = (runs: RunRow[], segs: SegmentRow[], silent = false, b = brief) => readiness(sceneStates(three(scene), runs, segs, b), b, text, silent);
   it("is ready only with current recordings and narration that fit", () => {
     const r = ready(three(run), three(seg));
-    expect(r.missing).toEqual([]); expect(r.plannedMs).toBeGreaterThan(45_000);
+    expect(r.missing).toEqual([]); expect(r.plannedMs).toBeGreaterThan(40_000);
   });
   it("names what is missing", () => {
     expect(ready([run(0)], [seg(0)]).missing.map((m) => m.text)).toEqual(['2 scenes need a recording: scene 2, "Part 2"; scene 3, "Part 3".', '2 scenes need current narration: scene 2, "Part 2"; scene 3, "Part 3".']);
@@ -41,7 +41,7 @@ describe("readiness", () => {
   });
   it("applies the length limits before a render starts", () => {
     expect(ready(three((i) => run(i, { durationMs: 80_000 })), [], true).missing[0]!.text).toContain("The limit is 180 seconds");
-    expect(ready(three((i) => run(i, { durationMs: 2000 })), [], true).missing[0]!.text).toContain("at least 30 seconds");
+    expect(ready(three((i) => run(i, { durationMs: 2000 })), [], true).missing[0]!.text).toContain("at least 20 seconds");
   });
 });
 

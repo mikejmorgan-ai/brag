@@ -1,8 +1,8 @@
-import { open, readFile, stat } from "node:fs/promises";
+import { open, readFile, rm, stat } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { JobError } from "@brag/contracts";
-import { findBlankSpans, SAMPLE, type BlankSpan } from "./blank.ts";
+import { findBlankSpans, MOTION, SAMPLE, StillFinder, type BlankSpan } from "./blank.ts";
 import { OUTPUT, RECORDING } from "./limits.ts";
 import { run, ToolError, type RunOptions } from "./run.ts";
 
@@ -65,7 +65,7 @@ export async function probe(tools: Tools, path: string, base: Base): Promise<Sou
   return { container, codec: v.codec_name, width, height, durationMs, hadAudio: streams.some((s) => s.codec_type === "audio") };
 }
 
-export interface Normalized { path: string; durationMs: number; blank: BlankSpan[]; blankShare: number }
+export interface Normalized { path: string; durationMs: number; blank: BlankSpan[]; blankShare: number; stills: [number, number][] }
 /**
  * Video only, 1920 × 1080, constant 30 fps. The picture is scaled to fit and never stretched or cropped.
  * One decode also writes tiny grayscale samples of the original picture, before bars are added, to look for blank footage.
@@ -95,5 +95,15 @@ export async function normalize(tools: Tools, path: string, source: Source, base
   if (!sound || (await stat(out)).size > RECORDING.maxBytes) throw new JobError("recording_unverified", "The checked copy of this recording didn't pass Brag's own checks.", true);
   // Footage lost in decoding means the file was damaged partway through.
   if (durationMs < source.durationMs * 0.95 - 500 || durationMs > source.durationMs + 500) throw new RejectedRecording(UNREADABLE);
-  return { path: out, durationMs, ...findBlankSpans(await readFile(samples), durationMs) };
+  return { path: out, durationMs, ...findBlankSpans(await readFile(samples), durationMs), stills: await findStills(tools, out, durationMs, base) };
+}
+
+/** Where nothing on screen changes in a checked recording. The render cuts these stretches short. */
+export async function findStills(tools: Tools, path: string, durationMs: number, base: Base): Promise<[number, number][]> {
+  const samples = join(base.cwd, "motion.gray"), size = MOTION.width * MOTION.height, frame = new Uint8Array(size), finder = new StillFinder();
+  await run(tools.ffmpeg, ["-nostdin", "-hide_banner", "-v", "error", "-y", ...input("mp4", path), "-map", "0:v:0", "-an",
+    "-vf", `fps=${MOTION.fps}:round=down,scale=${MOTION.width}:${MOTION.height}:flags=area,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", samples], { ...base, timeoutMs: 120_000 });
+  const f = await open(samples, "r");
+  try { while ((await f.read(frame, 0, size)).bytesRead === size) finder.push(frame); } finally { await f.close(); await rm(samples, { force: true }); }
+  return finder.finish(durationMs);
 }

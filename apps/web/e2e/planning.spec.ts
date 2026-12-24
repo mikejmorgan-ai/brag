@@ -73,7 +73,7 @@ test("write, edit and approve an outline by hand, with no worker, provider or as
   await scene(page, 2).getByLabel("Start at").fill("https://app.northline.com/invoices");
 
   await scene(page, 1).getByLabel("Narration").fill("You did the work. Now you're waiting to be paid, and you're not sure who has seen the invoice.");
-  await expect(scene(page, 1).getByText(/7\.6 s spoken, 19 words/)).toBeVisible();
+  await expect(scene(page, 1).getByText(/6\.9 s spoken, 19 words/)).toBeVisible();
   await scene(page, 1).getByRole("button", { name: "Add step to scene 1" }).click();
   await expect(page.getByLabel("Step 2 of scene 1", { exact: true })).toBeFocused();
   await page.keyboard.type("Pause on the unpaid total");

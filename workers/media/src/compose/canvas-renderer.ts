@@ -5,17 +5,17 @@ import { createCanvas, ImageData, loadImage, type Canvas, type SKRSContext2D } f
 import { JobError } from "@brag/contracts";
 import { LOCAL_ONLY, probe, QUIET } from "../media/probe.ts";
 import { start } from "../media/run.ts";
-import { FPS, framesToMs } from "@brag/contracts/rules";
-import { mixNarration } from "./audio.ts";
+import { FPS, framesToMs, sourceAt } from "@brag/contracts/rules";
+import { mixSound } from "./audio.ts";
 import { buildCues } from "./captions.ts";
 import { cameraAt, highlightAt, planShots } from "./camera.ts";
-import { drawEnding, drawHighlight, drawOpening, drawPlaced, drawPointer, placeCaptions, placeLabels, type LogoArt } from "./draw.ts";
+import { clipToWindow, drawEnding, drawGround, drawHighlight, drawOpening, drawPlaced, drawPointer, placeCaptions, placeLabels, windowArt, type LogoArt } from "./draw.ts";
 import { assertDrawable, loadFonts } from "./text.ts";
 import { contrast, readableOn, themeFor } from "./theme.ts";
-import { HEIGHT, WIDTH, type Brand, type Composition, type Cue, type PlacedBox, type PosterCandidate, type Renderer, type RenderReport } from "./types.ts";
+import { CONTENT, HEIGHT, WIDTH, type Brand, type Composition, type Cue, type PlacedBox, type PosterCandidate, type Renderer, type RenderReport } from "./types.ts";
 
 const FRAME = WIDTH * HEIGHT * 4;
-const CROSSFADE = 8;
+const CROSSFADE = 7;
 /** 8 Mbit/s caps the longest allowed video at about 180 MB, well under the storage limit. */
 const ENCODE = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-g", String(FPS * 2),
   "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
@@ -33,7 +33,7 @@ export class CanvasRenderer implements Renderer {
     let total = c.openingFrames;
     for (const s of c.scenes) { sceneStarts.push(total); total += s.frames; }
     total += c.endingFrames;
-    const audio = await mixNarration(c, sceneStarts, total, signal);
+    const audio = await mixSound(c, sceneStarts, total, signal);
 
     const videoPath = join(c.workDir, "video.mp4");
     const enc = start("ffmpeg", [...QUIET, "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-video_size", `${WIDTH}x${HEIGHT}`, "-framerate", String(FPS), "-i", "pipe:0", ...LOCAL_ONLY, "-i", audio,
@@ -41,6 +41,7 @@ export class CanvasRenderer implements Renderer {
     const canvas = createCanvas(WIDTH, HEIGHT), ctx = canvas.getContext("2d");
     const before = createCanvas(WIDTH, HEIGHT), beforeCtx = before.getContext("2d");
     const footage = createCanvas(WIDTH, HEIGHT), footageCtx = footage.getContext("2d");
+    const frame = windowArt(theme, c.text.site);
     const decoded: RenderReport["decoded"] = [], boxes: PlacedBox[] = [], cues: Cue[] = [];
     let poster: PosterCandidate | null = null, frames = 0;
 
@@ -68,34 +69,43 @@ export class CanvasRenderer implements Renderer {
         cues.push(...placed);
         const captions = placeCaptions(i, placed, shots, at), labels = placeLabels(i, s, shots, at, captions);
         boxes.push(...captions.map((p) => p.box), ...labels.map((p) => p.box));
-        const reader = decode(s, signal);
-        let got = 0;
+        const reader = decode(s, signal), wanted = Math.floor((s.footageMs / 1000) * FPS);
+        let got = 0, needed = 0;
         try {
           for (let f = 0; f < s.frames; f++) {
-            if (f < s.footageFrames) {
-              const raw = await reader.next();
-              if (raw) { footageCtx.putImageData(new ImageData(raw, WIDTH, HEIGHT), 0, 0); got++; }
-              else if (s.footageFrames - got > 3) throw new JobError("footage_incomplete", `The recording for scene ${i + 1}, "${s.title}", ended early. Record it again.`);
+            // Every frame shown is a real frame of the recording. Speeding up skips some, and a still stretch repeats one.
+            const sourceMs = sourceAt(s.pace, framesToMs(Math.min(f, s.footageFrames))), target = Math.min(wanted - 1, Math.floor((sourceMs / 1000) * FPS + 1e-6));
+            needed = target + 1;
+            if (got <= target) {
+              let raw: Uint8ClampedArray | null = null;
+              while (got <= target && (raw = await reader.next())) got++;
+              if (raw) footageCtx.putImageData(new ImageData(raw, WIDTH, HEIGHT), 0, 0);
+              else if (target + 1 - got > 3) throw new JobError("footage_incomplete", `The recording for scene ${i + 1}, "${s.title}", ended early. Record it again.`);
             }
             const view = cameraAt(shots, f);
-            drawFootage(ctx, footage, view);
+            drawGround(ctx, at + f, theme);
+            // The window springs up out of the opening card. After that it stays put.
+            const grow = i === 0 && f < 18 ? 1 - 0.06 * 2 ** (-f / 3) : 1;
+            ctx.save(); ctx.translate(WIDTH / 2, HEIGHT / 2); ctx.scale(grow, grow); ctx.translate(-WIDTH / 2, -HEIGHT / 2);
+            ctx.drawImage(frame, 0, 0);
+            clipToWindow(ctx, () => drawFootage(ctx, footage, view));
             if (f === Math.floor(s.frames * 0.72)) {
-              const detail = measureDetail(canvas);
+              const detail = measureDetail(footage);
               if (!poster || detail > poster.detail * 1.05) poster = { scene: i, detail, jpeg: new Uint8Array(await canvas.encode("jpeg", 90)) };
             }
             const mark = highlightAt(shots, f);
-            if (mark) drawHighlight(ctx, mark.region, view, mark.alpha, theme);
-            drawPointer(ctx, s.events, s.trimStartMs + framesToMs(Math.min(f, s.footageFrames)) * s.speed, view);
+            clipToWindow(ctx, () => { if (mark) drawHighlight(ctx, mark.region, view, mark.alpha, theme); drawPointer(ctx, s.events, s.trimStartMs + sourceMs, view); });
+            ctx.restore();
             for (const p of [...labels, ...captions]) if (at + f >= p.box.fromFrame && at + f < p.box.toFrame) drawPlaced(ctx, p, at + f, theme);
             blend(f);
             await push();
           }
         } finally { await reader.close(); }
-        decoded.push({ expected: s.footageFrames, got });
+        decoded.push({ expected: needed, got });
         keep();
         await onScene?.(i);
       }
-      for (let f = 0; f < c.endingFrames; f++) { drawEnding(ctx, f, theme, c.text, logo); blend(f); await push(); }
+      for (let f = 0; f < c.endingFrames; f++) { drawEnding(ctx, f, theme, c.text, logo, total - c.endingFrames); blend(f); await push(); }
       enc.child.stdin.end();
       await enc.done;
     } catch (e) {
@@ -110,16 +120,15 @@ export class CanvasRenderer implements Renderer {
 }
 
 function drawFootage(ctx: SKRSContext2D, footage: Canvas, v: { zoom: number; x: number; y: number }) {
-  // At 1:1 there is nothing to resample, so keep the recording's own pixels.
-  ctx.imageSmoothingEnabled = v.zoom !== 1; ctx.imageSmoothingQuality = "medium";
-  ctx.drawImage(footage, v.x * WIDTH, v.y * HEIGHT, WIDTH / v.zoom, HEIGHT / v.zoom, 0, 0, WIDTH, HEIGHT);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(footage, v.x * WIDTH, v.y * HEIGHT, WIDTH / v.zoom, HEIGHT / v.zoom, CONTENT.x, CONTENT.y, CONTENT.width, CONTENT.height);
 }
 
-/** Reads exact raw frames from a scene recording: trimmed, sped up if planned, at a constant 30 fps. */
+/** Reads exact raw frames from a scene recording: trimmed, at a constant 30 fps. */
 function decode(s: Composition["scenes"][number], signal: AbortSignal) {
   const sec = (ms: number) => (ms / 1000).toFixed(3);
   const d = start("ffmpeg", [...QUIET, ...LOCAL_ONLY, "-ss", sec(s.trimStartMs), "-t", sec(s.footageMs), "-i", s.file, "-an", "-sn", "-dn", "-map", "0:v:0",
-    "-vf", `setpts=(PTS-STARTPTS)/${s.speed.toFixed(6)},fps=${FPS},scale=${WIDTH}:${HEIGHT}:in_color_matrix=bt709:flags=bicubic`, "-pix_fmt", "rgba", "-frames:v", String(s.footageFrames), "-f", "rawvideo", "pipe:1"],
+    "-vf", `setpts=PTS-STARTPTS,fps=${FPS},scale=${WIDTH}:${HEIGHT}:in_color_matrix=bt709:flags=bicubic`, "-pix_fmt", "rgba", "-frames:v", String(Math.floor((s.footageMs / 1000) * FPS)), "-f", "rawvideo", "pipe:1"],
   { signal, streamOutput: true, timeoutMs: 1_750_000 });
   const chunks = (d.child.stdout as Readable)[Symbol.asyncIterator]() as AsyncIterator<Buffer>;
   const frame = new Uint8ClampedArray(FRAME);
@@ -135,7 +144,7 @@ function decode(s: Composition["scenes"][number], signal: AbortSignal) {
       }
       return filled === FRAME ? frame : null;
     },
-    async close() { d.child.kill("SIGKILL"); await d.done.catch(() => {}); },
+    async close() { d.child.kill("SIGKILL"); d.child.stdout.destroy(); await d.done.catch(() => {}); },
   };
 }
 

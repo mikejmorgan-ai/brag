@@ -3,6 +3,13 @@ import type { Brand } from "./types.ts";
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 const hex = (c: number[]) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
 export const mix = (a: string, b: string, t: number) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i]! - v) * t)); };
+/** The same color, some degrees around the wheel. */
+export function shiftHue(color: string, degrees: number): string {
+  const [r, g, b] = rgb(color).map((v) => v / 255) as [number, number, number], max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (d === 0) return color;
+  const h = (((max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + degrees) % 360 + 360) % 360;
+  return hex([5, 3, 1].map((n) => { const k = (n + h / 60) % 6; return (max - d * Math.max(0, Math.min(k, 4 - k, 1))) * 255; }));
+}
 export function luminance(color: string): number {
   const [r, g, b] = rgb(color).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;

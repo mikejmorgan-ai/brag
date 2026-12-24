@@ -16,7 +16,7 @@ export const jobPayloads = {
   process_recording: z.object({ uploadPath: z.string().min(1).max(500) }),
   synthesize_voice: z.object({ voiceId: z.string().min(1).max(120) }),
   preview_voice: z.object({ voiceId: z.string().min(1).max(120) }),
-  render_video: z.object({ silent: z.boolean().default(false) }),
+  render_video: z.object({ silent: z.boolean().default(false), music: z.boolean().default(true) }),
 } as const;
 export type JobKind = keyof typeof jobPayloads;
 export type JobPayload<K extends JobKind> = z.infer<(typeof jobPayloads)[K]>;

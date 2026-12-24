@@ -38,7 +38,7 @@ export async function VoiceoverPage({ ctx, project }: { ctx: AppContext; project
           <h2 id="voice-heading" className="text-xl font-semibold">Voice</h2>
           {catalog && !worker.unavailable && <StartJobButton label="Reload voices" variant="secondary" disabled={previewing} projectId={project.id} kind="preview_voice" payload={{ voiceId: "default" }} />}
         </div>
-        {catalog?.provider === "fixture" && <p className="mb-5 text-warn">These are test voices from a development fixture. They aren&apos;t real narration.</p>}
+        {catalog?.provider === "fixture" && <p className="mb-5 text-warn">This is test narration for development. It plays beeps, not a voice.</p>}
         {catalog ? <VoicePicker key={p.brief.voiceId} projectId={project.id} saved={p.brief.voiceId} catalog={catalog} narrated={narrated} busy={previewing} />
           : <><p className="mb-4 max-w-xl text-muted">Load the voices in your provider account. Brag also makes one short sample, which uses a few of the account&apos;s characters.</p>
             <StartJobButton label="Load voices" disabled={previewing || !!worker.unavailable} projectId={project.id} kind="preview_voice" payload={{ voiceId: "default" }} /></>}
