@@ -37,8 +37,10 @@ test("address, script, recordings, finished video, funding review", async ({ pag
 
   for (let i = 0; i < 2; i++) {
     await page.goto(`${project}/capture`);
-    await page.getByLabel("Upload a screen recording").setInputFiles(footage);
-    await page.getByRole("button", { name: "Use this take" }).click();
+    // Choosing a file before the page is interactive does nothing, so try until the take appears.
+    const use = page.getByRole("button", { name: "Use this take" });
+    await expect(async () => { await page.getByLabel("Upload a screen recording").setInputFiles(footage); await expect(use).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 30_000 });
+    await use.click();
     await expect(page.getByLabel(/^Recording of /)).toBeVisible({ timeout: 90_000 });
   }
   await shot("recorded");
