@@ -729,6 +729,11 @@ isOneToOne: false
 "select_concept":
 { Args: { "p_concept_id": string }; Returns: undefined
                            },
+"stale_files":
+{ Args: { "p_limit"?: number }; Returns: {
+              "bucket": string,"path": string
+            }[]
+                           },
 "submit_for_funding":
 { Args: { "p_company": string,"p_consent": boolean,"p_contact_email": string,"p_contact_name": string,"p_note": string,"p_render_id": string,"p_stage": string,"p_website": string }; Returns: string
                            },
