@@ -1,0 +1,22 @@
+# Status
+
+**2026-12-24** All parts are merged and work together locally: site assessment, outline and script, guided recording, voiceover, captions, rendering, review, export and funding submission. `apps/web/e2e/journey.spec.ts` runs the whole flow from a web address to a finished 1920×1080 video with the real queue, database and workers.
+
+## Checked
+- 316 unit, FFmpeg, worker and database tests, and 11 browser tests. Typecheck, lint and production build are clean.
+- These use fixtures for the demo app, the AI writer and the voice.
+
+## Not checked yet
+- Live AI and ElevenLabs calls. The adapters follow the providers' docs and are tested against local mock servers.
+- Firefox, Safari, and a real whole-screen share.
+- The release bar in `docs/quality-rubric.md`. It needs a render with a real voice, scored by a person.
+
+## Not deployed
+A deployment needs a hosted Supabase project, a Vercel project, a worker host with FFmpeg (libx264 and AAC) and Chromium, provider keys (one planning provider and ElevenLabs) and a DNS record.
+
+## Known limits
+- Assessment reads public pages only. Apps behind a login use a hand-written outline.
+- Narration and on-screen text support Latin, Greek and Cyrillic scripts, without emoji.
+- No music.
+- A highlight covers at least a fifth of the frame, so a single table row can't be highlighted alone.
+- Files from deleted projects, and uploads abandoned for a week, are erased by the media worker every five minutes. While no media worker is online they stay in private storage.

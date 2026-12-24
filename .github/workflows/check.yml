@@ -1,0 +1,39 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # GitHub's runners don't allow the user namespaces that Chromium's sandbox needs. Tests only open the local fixture app.
+      BRAG_CHROMIUM_SANDBOX: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: packages/browser
+      - run: pnpm db:start
+      - run: pnpm env:local
+      - run: pnpm test
