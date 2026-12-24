@@ -1,0 +1,11 @@
+**/node_modules
+**/.tmp
+**/.next
+**/test-results
+.git
+.env
+.env.*
+**/.env.local
+apps
+fixtures
+docs
