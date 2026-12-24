@@ -52,42 +52,107 @@ export function voiceProblem(scene: { narration: string; narration_hash: string 
 
 export const FPS = 30;
 export const TIMING = {
-  /** Room before the first word and after the last one. */
-  leadMs: 300, tailMs: 400,
-  /** Footage is never slowed down. Above about 1.25x, pointer movement and typing stop looking natural. */
-  maxSpeed: 1.25,
+  /** Room before the first word and after the last one. Just enough not to clip a word. */
+  leadMs: 200, tailMs: 250,
+  /** Footage is never slowed down. Past 2x, viewers can't follow a pointer or read what's typed. */
+  maxSpeed: 2,
+  /** The pace for the busy parts when there are still parts to give the time back to. */
+  paceSpeed: 1.5,
+  /** What stays of a stretch where nothing on screen changes: long enough to register, too short to feel like waiting. */
+  stillMs: 280,
+  /** With no voice to fill it, a still stretch gets time to be read instead, the last one most of all. */
+  silentSpeed: 1.25, silentStillMs: 900, silentLastMs: 1600,
   /** Longest freeze on a scene's last frame. */
   maxHoldMs: 2000,
-  /** Quiet footage after the last word: fine up to `comfort`, too much past `max`. */
-  comfortQuietMs: 1500, maxQuietMs: 5000,
+  /** Most quiet footage allowed after the last word. */
+  maxQuietMs: 3000,
   minSceneMs: 1000,
 } as const;
 
 const toFrames = (ms: number) => Math.round((ms / 1000) * FPS);
 export const framesToMs = (f: number) => (f * 1000) / FPS;
-export interface SceneFit { ok: true; speed: number; footageFrames: number; holdFrames: number; frames: number; narrationAtMs: number }
+
+/** A stretch of a recording, in milliseconds. */
+export type Span = [from: number, to: number];
+/** One stretch of trimmed footage and how long it lasts in the video. In order, and covering all of the footage. */
+export interface Pace { fromMs: number; toMs: number; outMs: number }
+
+/** The still stretches ingest measured, cut to the trimmed footage and timed from its start. Older recordings have none. */
+export function stillsIn(metadata: unknown, trimStartMs: number, trimmedMs: number): Span[] {
+  const raw = (metadata as { stills?: unknown } | null)?.stills;
+  if (!Array.isArray(raw)) return [];
+  const out: Span[] = [];
+  let at = 0;
+  for (const x of raw as unknown[]) {
+    if (!Array.isArray(x) || !Number.isFinite(x[0]) || !Number.isFinite(x[1])) return [];
+    const from = Math.max(at, (x[0] as number) - trimStartMs), to = Math.min(trimmedMs, (x[1] as number) - trimStartMs);
+    if (to - from > TIMING.stillMs) { out.push([from, to]); at = to; }
+  }
+  return out;
+}
+/** Where a moment of the trimmed footage lands in the scene. */
+export function outAt(pace: Pace[], ms: number): number {
+  let out = 0;
+  for (const p of pace) {
+    if (ms < p.toMs) return out + (Math.max(0, ms - p.fromMs) / (p.toMs - p.fromMs)) * p.outMs;
+    out += p.outMs;
+  }
+  return out;
+}
+/** The moment of the trimmed footage on screen at a time in the scene. */
+export function sourceAt(pace: Pace[], ms: number): number {
+  let out = 0;
+  for (const p of pace) {
+    if (ms < out + p.outMs) return p.fromMs + (Math.max(0, ms - out) / p.outMs) * (p.toMs - p.fromMs);
+    out += p.outMs;
+  }
+  return pace.at(-1)?.toMs ?? 0;
+}
+
+export interface SceneFit { ok: true; pace: Pace[]; footageFrames: number; holdFrames: number; frames: number; narrationAtMs: number }
 export interface SceneMisfit { ok: false; reason: "footage_short" | "footage_long" | "footage_empty"; footageMs: number; narrationMs: number; offByMs: number }
 
-/** Decides one scene's length from its real footage and real narration. */
-export function fitScene(footageMs: number, narrationMs: number | null): SceneFit | SceneMisfit {
+/**
+ * Decides one scene's length from its real footage and real narration. Time comes out of the stretches where nothing
+ * happens first, then the busy ones are sped up. Spare time goes back to the last still stretch, usually the result.
+ */
+export function fitScene(footageMs: number, narrationMs: number | null, stills: Span[] = []): SceneFit | SceneMisfit {
   const miss = (reason: SceneMisfit["reason"], offByMs: number): SceneMisfit => ({ ok: false, reason, footageMs, narrationMs: narrationMs ?? 0, offByMs: Math.ceil(offByMs) });
   if (footageMs < TIMING.minSceneMs) return miss("footage_empty", TIMING.minSceneMs - footageMs);
-  const need = narrationMs === null ? 0 : TIMING.leadMs + narrationMs + TIMING.tailMs;
-  let speed = 1;
+  const parts: { from: number; to: number; still: boolean; keep: number }[] = [];
+  let at = 0;
+  const add = (to: number, still: boolean) => { if (to > at) { parts.push({ from: at, to, still, keep: 0 }); at = to; } };
+  for (const [from, to] of stills) { add(from, false); add(to, true); }
+  add(footageMs, false);
+  const still = parts.filter((p) => p.still), length = (p: { from: number; to: number }) => p.to - p.from;
+  const busy = footageMs - still.reduce((n, p) => n + length(p), 0);
+  for (const p of still) p.keep = Math.min(length(p), narrationMs !== null ? TIMING.stillMs : p === still.at(-1) ? TIMING.silentLastMs : TIMING.silentStillMs);
+  const kept = still.reduce((n, p) => n + p.keep, 0);
+  let speed: number = still.length ? TIMING.silentSpeed : 1, need = 0;
   if (narrationMs !== null) {
-    if (need - footageMs > TIMING.maxHoldMs) return miss("footage_short", need - footageMs - TIMING.maxHoldMs);
-    speed = Math.min(TIMING.maxSpeed, Math.max(1, footageMs / (need + TIMING.comfortQuietMs)));
-    const quiet = footageMs / speed - need;
-    if (quiet > TIMING.maxQuietMs) return miss("footage_long", footageMs - (need + TIMING.maxQuietMs) * TIMING.maxSpeed);
+    need = TIMING.leadMs + narrationMs + TIMING.tailMs;
+    speed = still.length ? TIMING.paceSpeed : 1;
+    let spare = need - kept - busy / speed;
+    if (spare < 0) {
+      speed = need > kept ? Math.min(TIMING.maxSpeed, busy / (need - kept)) : TIMING.maxSpeed;
+      const quiet = kept + busy / speed - need;
+      if (quiet > TIMING.maxQuietMs) return miss("footage_long", Math.min(footageMs - TIMING.minSceneMs, (quiet - TIMING.maxQuietMs) * TIMING.maxSpeed));
+    } else {
+      for (const p of still.toReversed()) { const more = Math.min(spare, length(p) - p.keep); p.keep += more; spare -= more; }
+      const slower = Math.min(spare, busy - busy / speed);
+      if (busy > 0) speed = busy / (busy / speed + slower);
+      if (spare - slower > TIMING.maxHoldMs) return miss("footage_short", spare - slower - TIMING.maxHoldMs);
+    }
   }
-  const footageFrames = Math.floor((footageMs / 1000 / speed) * FPS);
+  const pace = parts.map((p): Pace => ({ fromMs: p.from, toMs: p.to, outMs: p.still ? p.keep : length(p) / speed }));
+  const footageFrames = Math.floor((pace.reduce((n, p) => n + p.outMs, 0) / 1000) * FPS + 1e-6);
   const frames = Math.max(footageFrames, Math.ceil((need / 1000) * FPS));
-  return { ok: true, speed, footageFrames, holdFrames: frames - footageFrames, frames, narrationAtMs: TIMING.leadMs };
+  return { ok: true, pace, footageFrames, holdFrames: frames - footageFrames, frames, narrationAtMs: TIMING.leadMs };
 }
 
 /**
- * How long to record for. The real voice comes later and may be slower than the estimate. Extra footage can be
- * trimmed or gently sped up, but a take that's too short has to be recorded again, so this leans long.
+ * How long to record for. The real voice comes later and may be slower than the estimate. Still parts of
+ * extra footage are cut and the rest is sped up, but a take that's too short has to be recorded again, so this leans long.
  */
 export const recordingSeconds = (estimatedSeconds: number, narration: string) =>
   Math.ceil(narration.trim() ? estimatedSeconds * 1.2 + 2 : estimatedSeconds);
@@ -102,12 +167,12 @@ export function explainMisfit(position: number, title: string, m: SceneMisfit): 
     : `${has} Trim at least ${seconds(m.offByMs)} or say more.`;
 }
 
-/** Long enough to read twice at an easy pace. */
+/** Long enough to read once at an easy pace. */
 export const readingMs = (text: string, min = 2500, max = 5000) =>
-  Math.min(max, Math.max(min, 900 + text.trim().split(/\s+/).filter(Boolean).length * 380));
+  Math.min(max, Math.max(min, 600 + text.trim().split(/\s+/).filter(Boolean).length * 300));
 
 /** Bump when the template changes how the same inputs look. */
-export const TEMPLATE = "walkthrough-1";
+export const TEMPLATE = "walkthrough-2";
 export interface VideoText { opening: string; closing: string; callToAction: string; site: string }
 export function videoText(o: { title: string; openingLine?: string; closingLine?: string; callToAction: string; applicationUrl: string }): VideoText {
   let site = "";
@@ -115,7 +180,7 @@ export function videoText(o: { title: string; openingLine?: string; closingLine?
   return { opening: o.openingLine?.trim() || o.title.trim(), closing: o.closingLine?.trim() || o.title.trim(), callToAction: o.callToAction.trim(), site };
 }
 export function cardFrames(t: VideoText) {
-  return { opening: toFrames(readingMs(t.opening, 2600, 4200)), ending: toFrames(readingMs(`${t.closing} ${t.callToAction} ${t.site}`, 3600, 5500)) };
+  return { opening: toFrames(readingMs(t.opening, 1900, 2800)), ending: toFrames(readingMs(`${t.closing} ${t.callToAction} ${t.site}`, 2800, 3800)) };
 }
 export const totalMs = (sceneFrames: number[], t: VideoText) => {
   const c = cardFrames(t);

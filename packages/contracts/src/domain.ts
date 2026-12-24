@@ -21,7 +21,7 @@ export type AllowedMutation = z.infer<typeof allowedMutation>;
  * Finished-video length the pipeline is verified for. Longer tutorials are a later capability:
  * raise `max` only together with tested render time, memory and file-size limits.
  */
-export const DURATION_LIMITS = { min: 30, max: 180, default: 90 } as const;
+export const DURATION_LIMITS = { min: 20, max: 180, default: 45 } as const;
 
 export const TONES = ["clear", "confident", "friendly", "technical"] as const;
 const shortList = z.array(z.string().trim().min(1).max(160)).max(20);

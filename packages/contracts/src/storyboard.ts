@@ -109,7 +109,7 @@ export const videoConcept = z.object({
 });
 export type VideoConcept = z.infer<typeof videoConcept>;
 
-export const WORDS_PER_MINUTE = 150;
+export const WORDS_PER_MINUTE = 165;
 /** Estimate only. Real timing comes from the generated audio file. */
 export function estimateNarrationSeconds(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;

@@ -40,7 +40,7 @@ export async function loadProduction(ctx: LiveContext, project: ProjectView) {
   const { db } = ctx, id = project.id;
   const [versions, runRows, segRows, kitRow, jobRows, renderRows, fundingRows, workers] = await Promise.all([
     db.from("storyboard_versions").select("id,version,title,status,content_hash,scenes(scene_key,position,title,narration,capture_hash,narration_hash,spec)").eq("project_id", id).order("version", { ascending: false }).limit(1),
-    db.from("scene_runs").select("id,scene_key,capture_hash,video_artifact_id,artifacts!scene_runs_video_artifact_id_workspace_id_fkey(duration_ms,verified_at),scene_framing(trim_start_ms,trim_end_ms,focus)")
+    db.from("scene_runs").select("id,scene_key,capture_hash,video_artifact_id,artifacts!scene_runs_video_artifact_id_workspace_id_fkey(duration_ms,verified_at,metadata),scene_framing(trim_start_ms,trim_end_ms,focus)")
       .eq("project_id", id).eq("outcome", "passed").in("mode", ["guided", "capture"]).not("video_artifact_id", "is", null).order("finished_at", { ascending: false }).limit(500),
     db.from("voiceover_segments").select("id,scene_key,narration_hash,input_text,voice_id,provider,artifact_id,duration_ms,alignment_source,characters,estimated_cost_usd").eq("project_id", id).order("created_at", { ascending: false }).limit(1000),
     db.from("projects").select("brand_kits(id,revision,opening_line,closing_line)").eq("id", id).single(),
@@ -53,7 +53,7 @@ export async function loadProduction(ctx: LiveContext, project: ProjectView) {
   const onScreen = (spec: unknown) => z.object({ onScreenText: z.array(z.string()) }).catch({ onScreenText: [] }).parse(spec).onScreenText;
   const runs: RunRow[] = need(runRows).filter((r) => r.artifacts?.verified_at).map((r) => {
     const f = [r.scene_framing].flat()[0];
-    return { id: r.id, sceneKey: r.scene_key, captureHash: r.capture_hash, videoId: r.video_artifact_id!, durationMs: r.artifacts!.duration_ms,
+    return { id: r.id, sceneKey: r.scene_key, captureHash: r.capture_hash, videoId: r.video_artifact_id!, durationMs: r.artifacts!.duration_ms, metadata: r.artifacts!.metadata,
       framing: sceneFraming.catch({ trimStartMs: 0, trimEndMs: null, focus: [] }).parse(f ? { trimStartMs: f.trim_start_ms, trimEndMs: f.trim_end_ms, focus: f.focus } : {}) };
   });
   const segments: SegmentRow[] = need(segRows).map((s) => ({ id: s.id, sceneKey: s.scene_key, narrationHash: s.narration_hash, inputText: s.input_text, voiceId: s.voice_id, provider: s.provider, artifactId: s.artifact_id,

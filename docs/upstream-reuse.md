@@ -11,7 +11,7 @@
 | Poster chosen as the best frame | Adapt | We choose it from a passed scene and don't replace frame 0. |
 | Kenney interface sounds (CC0) | Candidate | Free of attribution. Only if a click sound improves a scored render. |
 | Sascha Ende music (CC BY 4.0) | Reject for now | Every customer video would have to carry a credit. |
-| 15–25 second limit | Reject | Our first target is 60–180 seconds. |
+| 15–25 second limit | Reject | Our first target is 35–45 seconds for a four-step flow, 20–180 allowed. |
 | HyperFrames composition and rendering | Reference only | Built for generated motion graphics. Our source is footage with recorded event timing. |
 | Kokoro voice | Reference only | Open weights and a possible self-hosted option later. ElevenLabs is the chosen provider. |
 | Model detection, plugin manifests, docs site, examples | Reject | Specific to the skill's distribution. |

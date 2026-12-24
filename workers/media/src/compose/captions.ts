@@ -1,14 +1,14 @@
 import { balance, font, measurer, type Block } from "./text.ts";
 import type { Cue, Rect, Word } from "./types.ts";
-import { HEIGHT, SAFE, WIDTH } from "./types.ts";
+import { HEIGHT, LANE, SAFE, WIDTH } from "./types.ts";
 
-export const CAPTION = { px: 42, lineHeight: 54, maxWidth: 1360, padX: 30, padY: 16, maxLines: 2, targetChars: 74 } as const;
+export const CAPTION = { px: 46, lineHeight: 60, maxWidth: 1480, padX: 14, padY: 4, maxLines: 1, targetChars: 40 } as const;
 const ends = (w: Word) => /[.!?…]["'”’)]*$/.test(w.text);
 const JOINERS = /^(and|or|but|so|to|with|from|that|which|when|where|how|in|on|at|for|of|is|are|as|by|a|an|the)$/i;
 const len = (ws: Word[]) => ws.reduce((n, w) => n + w.text.length + 1, -1);
-const lines = (ws: Word[]) => { const c = measurer(); c.font = font("Medium", CAPTION.px); return balance(c, ws.map((w) => w.text).join(" "), CAPTION.maxWidth); };
+const lines = (ws: Word[]) => { const c = measurer(); c.font = font("Bold", CAPTION.px); return balance(c, ws.map((w) => w.text).join(" "), CAPTION.maxWidth); };
 
-/** Groups words into readable captions. Start times are always a real word's start. */
+/** Groups words into short, one-line captions. Start times are always a real word's start. */
 export function buildCues(words: Word[], sceneEndMs: number): Cue[] {
   const sentences: Word[][] = [];
   let current: Word[] = [];
@@ -22,13 +22,13 @@ export function buildCues(words: Word[], sceneEndMs: number): Cue[] {
     const parts = split(s, Math.ceil(len(s) / CAPTION.targetChars));
     const prev = groups.at(-1), first = parts[0]!;
     // "Done. Now open it." reads better as one caption than as two flashes.
-    if (prev && parts.length === 1 && Math.min(len(prev), len(first)) < 18 && len(prev) + len(first) < CAPTION.targetChars && first[0]!.startMs - prev.at(-1)!.endMs < 700) prev.push(...first);
+    if (prev && parts.length === 1 && Math.min(len(prev), len(first)) < 12 && len(prev) + len(first) < CAPTION.targetChars && first[0]!.startMs - prev.at(-1)!.endMs < 700) prev.push(...first);
     else groups.push(...parts);
   }
   return groups.map((g, i) => {
     const next = groups[i + 1]?.[0]?.startMs ?? sceneEndMs, startMs = g[0]!.startMs, spoken = g.at(-1)!.endMs;
     // A caption may stay up a moment after its last word, never into the next one.
-    return { startMs, endMs: Math.max(startMs + 1, Math.min(next, sceneEndMs, spoken + 350)), lines: lines(g) };
+    return { startMs, endMs: Math.max(startMs + 1, Math.min(next, sceneEndMs, spoken + 350)), lines: lines(g), words: g };
   });
 }
 function split(s: Word[], n: number): Word[][] {
@@ -49,12 +49,12 @@ function split(s: Word[], n: number): Word[][] {
 
 export function captionBox(cue: Cue, place: "bottom" | "top"): { rect: Rect; block: Block } {
   const c = measurer();
-  c.font = font("Medium", CAPTION.px);
+  c.font = font("Bold", CAPTION.px);
   const width = Math.ceil(Math.max(...cue.lines.map((l) => c.measureText(l).width)));
   const height = cue.lines.length * CAPTION.lineHeight;
   const rect = { width: width + CAPTION.padX * 2, height: height + CAPTION.padY * 2, x: 0, y: 0 };
   rect.x = Math.round((WIDTH - rect.width) / 2);
-  rect.y = place === "bottom" ? HEIGHT - SAFE - rect.height : SAFE;
+  rect.y = place === "bottom" ? Math.min(HEIGHT - SAFE - rect.height, LANE.y) : SAFE;
   return { rect, block: { lines: cue.lines, px: CAPTION.px, lineHeight: CAPTION.lineHeight, width, height, font: c.font } };
 }
 

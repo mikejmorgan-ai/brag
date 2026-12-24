@@ -7,6 +7,17 @@ import { wordsFromCharacters } from "./align.ts";
  * POST /v1/text-to-speech/{voice_id}/with-timestamps, GET /v2/voices, and the error table.
  */
 const OUTPUT_FORMAT = "mp3_44100_128"; // The documented default. Higher rates need a paid tier.
+/**
+ * A warm product narrator, not a flat reading: more range than the default, a touch faster. ElevenLabs applies speed from
+ * 0.7 to 1.2 on the Multilingual v2 and Flash v2.5 models. Style is for Multilingual v2; Flash doesn't take it.
+ */
+export const voiceSettings = (model: string) => ({ stability: 0.4, similarity_boost: 0.8, speed: 1.1, ...(model === "eleven_multilingual_v2" ? { style: 0.35, use_speaker_boost: true } : {}) });
+/** The narrators the owner picked, offered first. The first is the default. */
+export const FEATURED_VOICES = [
+  { id: "6F5Zhi321D3Oq7v1oNT4", name: "Hank, deep and engaging narrator" },
+  { id: "UgBBYS2sOqTuMpoF3BR0", name: "Mark" },
+  { id: "kdmDKE6EkgrWrrykO9Qt", name: "Alexandra" },
+] as const;
 const MAX_BODY = 40 * 1024 * 1024;
 const numbers = z.array(z.number());
 const speech = z.object({
@@ -47,12 +58,14 @@ export class ElevenLabsProvider implements TtsProvider {
       token = r.data.has_more ? r.data.next_page_token ?? null : null;
       if (!token) break;
     }
-    return out;
+    // Offered even when the account doesn't list one yet; using it then says plainly that it isn't available.
+    const featured = FEATURED_VOICES.map((f) => ({ language: "en", previewUrl: null, ...out.find((v) => v.id === f.id), ...f }));
+    return [...featured, ...out.filter((v) => !FEATURED_VOICES.some((f) => f.id === v.id))];
   }
 
   async synthesize({ text, voiceId, signal }: SpeechRequest): Promise<SpeechResult> {
     const { json, headers } = await this.#call(`/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`,
-      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, model_id: this.#o.model }) }, signal);
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, model_id: this.#o.model, voice_settings: voiceSettings(this.#o.model) }) }, signal);
     const r = speech.safeParse(json);
     if (!r.success) throw badResponse();
     const audio = new Uint8Array(Buffer.from(r.data.audio_base64, "base64"));
@@ -64,7 +77,7 @@ export class ElevenLabsProvider implements TtsProvider {
       audio, mimeType: "audio/mpeg", characters,
       alignment: a ? wordsFromCharacters(text, a.characters, a.character_start_times_seconds, a.character_end_times_seconds) : null,
       estimatedCostUsd: this.#o.usdPer1000 === null ? null : ((Number.isFinite(billed) ? billed : characters) / 1000) * this.#o.usdPer1000,
-      config: { model: this.#o.model, outputFormat: OUTPUT_FORMAT, endpoint: "v1/text-to-speech/with-timestamps", ...(Number.isFinite(billed) ? { billedCharacters: billed } : {}) },
+      config: { model: this.#o.model, ...voiceSettings(this.#o.model), outputFormat: OUTPUT_FORMAT, endpoint: "v1/text-to-speech/with-timestamps", ...(Number.isFinite(billed) ? { billedCharacters: billed } : {}) },
     };
   }
 

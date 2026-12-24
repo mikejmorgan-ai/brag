@@ -37,7 +37,7 @@ export const renderVideoHandler = (deps: RenderDeps = {}) => async (ctx: JobCont
 
     const cards = cardFrames(inputs.text);
     const qa = await checkRender({
-      report, signal, silent: payload.silent || inputs.scenes.every((s) => !s.voice), captionsExpected: inputs.scenes.some((s) => s.voice?.words?.length),
+      report, signal, silent: payload.silent || inputs.scenes.every((s) => !s.voice), music: payload.music, captionsExpected: inputs.scenes.some((s) => s.voice?.words?.length),
       expectedFrames: cards.opening + cards.ending + inputs.scenes.reduce((n, s) => n + s.fit.frames, 0),
       owned: await checkOwnership(db, ctx.job, inputs), current: await checkCurrent(ctx, inputs),
     });
@@ -51,7 +51,7 @@ export const renderVideoHandler = (deps: RenderDeps = {}) => async (ctx: JobCont
     const untimed = inputs.scenes.filter((s) => s.voice && !s.voice.words?.length).map((s) => s.position + 1);
     const video = await save({ kind: "render_video", mimeType: "video/mp4", body: new Uint8Array(await readFile(report.videoPath)), width: 1920, height: 1080, durationMs: ms,
       // The manifest contract has no place for these yet. The app needs them to tell whether a render is current.
-      metadata: { template: TEMPLATE, videoText: { ...inputs.text }, silent: payload.silent, scenesWithoutCaptionTimings: untimed, sceneStartsMs: report.sceneStarts.map((f) => Math.round(framesToMs(f))) } });
+      metadata: { template: TEMPLATE, videoText: { ...inputs.text }, silent: payload.silent, music: payload.music, scenesWithoutCaptionTimings: untimed, sceneStartsMs: report.sceneStarts.map((f) => Math.round(framesToMs(f))) } });
     const poster = await save({ kind: "render_poster", mimeType: "image/jpeg", body: report.poster.jpeg, width: 1920, height: 1080, sceneKey: inputs.scenes[report.poster.scene]!.spec.sceneKey });
     const srt = report.cues.length ? await text("captions_srt", "application/x-subrip", toSrt(report.cues)) : null;
     const vtt = report.cues.length ? await text("captions_vtt", "text/vtt", toVtt(report.cues)) : null;
@@ -96,7 +96,7 @@ async function gather(ctx: JobContext<"render_video">, inputs: RenderInputs, dir
       throw new JobError("recording_invalid", `Scene ${s.position + 1}, "${s.spec.title}": its recording isn't in the expected format. Record it again.`);
     const a = s.voice && await fetchTo(s.voice.artifactId, `voice-${i}`);
     if (a && (!a.p.audio || Math.abs(a.p.durationMs - s.voice!.durationMs) > 150)) throw new JobError("narration_invalid", `Scene ${s.position + 1}, "${s.spec.title}": its narration file doesn't match its record. Generate it again.`);
-    scenes.push({ title: s.spec.title, file: v.file, trimStartMs: s.framing.trimStartMs, footageMs: s.trimmedMs, speed: s.fit.speed, footageFrames: s.fit.footageFrames, holdFrames: s.fit.holdFrames, frames: s.fit.frames,
+    scenes.push({ title: s.spec.title, file: v.file, trimStartMs: s.framing.trimStartMs, footageMs: s.trimmedMs, pace: s.fit.pace, footageFrames: s.fit.footageFrames, holdFrames: s.fit.holdFrames, frames: s.fit.frames,
       focus: s.framing.focus, maxZoom: s.spec.camera.maxZoom, labels: s.spec.onScreenText, events: s.run.events,
       narration: a ? { file: a.file, atMs: s.fit.narrationAtMs, durationMs: s.voice!.durationMs } : null, words: s.voice?.words?.length ? s.voice.words : null });
   }
@@ -109,7 +109,7 @@ async function gather(ctx: JobContext<"render_video">, inputs: RenderInputs, dir
     await writeFile(logoPath, new Uint8Array(await logo.data.arrayBuffer()));
   }
   const cards = cardFrames(inputs.text);
-  return { text: inputs.text, brand: inputs.brand && { ...inputs.brand, logoPath }, openingFrames: cards.opening, endingFrames: cards.ending, scenes, workDir: dir };
+  return { text: inputs.text, brand: inputs.brand && { ...inputs.brand, logoPath }, openingFrames: cards.opening, endingFrames: cards.ending, scenes, music: ctx.payload.music, workDir: dir };
 }
 
 async function checkOwnership(db: Db, job: JobContext["job"], inputs: RenderInputs) {

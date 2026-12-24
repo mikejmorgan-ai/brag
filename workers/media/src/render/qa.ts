@@ -6,7 +6,7 @@ import { loudness, LOCAL_ONLY, probe } from "../media/probe.ts";
 import { MediaProcessError, run } from "../media/run.ts";
 import { FPS, framesToMs } from "@brag/contracts/rules";
 
-export interface QaInput { report: RenderReport; expectedFrames: number; silent: boolean; captionsExpected: boolean; owned: { passed: boolean; detail: string }; current: { passed: boolean; detail: string }; signal: AbortSignal }
+export interface QaInput { report: RenderReport; expectedFrames: number; silent: boolean; music: boolean; captionsExpected: boolean; owned: { passed: boolean; detail: string }; current: { passed: boolean; detail: string }; signal: AbortSignal }
 const BLANK_SECONDS = 3, SAMPLE_FPS = 2, SW = 64, SH = 36;
 
 /** Checks the finished file itself, not what the renderer says it did. */
@@ -41,8 +41,8 @@ export async function checkRender(q: QaInput): Promise<RenderQa> {
       : q.captionsExpected && !r.cues.length ? "Captions were expected but none were made" : `${r.boxes.length} text boxes inside the safe area, ${r.cues.length} captions in order`);
 
   const l = p.audio ? await loudness(r.videoPath, signal) : null;
-  add("sound", q.silent ? l?.integrated === null : l?.integrated != null && l.integrated > -20 && l.integrated < -12 && l.peak <= 0,
-    q.silent ? "No voice, as requested" : l?.integrated == null ? "The narration can't be heard" : `${l.integrated.toFixed(1)} LUFS, peak ${l.peak.toFixed(1)} dB`);
+  add("sound", q.silent && !q.music ? l?.integrated === null : l?.integrated != null && l.integrated > -22 && l.integrated < -12 && l.peak <= 0,
+    q.silent && !q.music ? "No sound, as requested" : l?.integrated == null ? `The ${q.silent ? "music" : "narration"} can't be heard` : `${l.integrated.toFixed(1)} LUFS, peak ${l.peak.toFixed(1)} dB`);
   add("ownership", q.owned.passed, q.owned.detail);
   add("manifest", q.current.passed, q.current.detail);
   return { passed: checks.every((c) => c.passed), checks };

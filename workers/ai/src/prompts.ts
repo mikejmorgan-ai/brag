@@ -15,7 +15,7 @@ What you may say:
 - Never mention web addresses in text people hear or read. Never bring up anything in the brief's featuresExclude list.
 - If something important can't be backed up, leave it out and list it as missing or unsupported.
 
-Style: plain American English. Short sentences that sound natural out loud. Talk to the viewer about their task, not about features. No filler and no hype. Match the brief's tone.`;
+Style: plain American English, warm and confident, like a founder showing a friend. Every sentence earns its place: aim for four to ten words, active verbs, contractions. Lead with what the viewer gets. Never read out what's obvious on screen, and never open with "In this video", "Here we", "Now we" or "Simply". Talk to the viewer about their task, not about features. No filler and no hype. Match the brief's tone.`;
 
 export const CONCEPT_RULES = `${RULES}
 
@@ -24,12 +24,12 @@ Task: propose three different video concepts, or fewer if the findings can't sup
 export const OUTLINE_RULES = `${RULES}
 
 Task: write the outline and script for the chosen concept.
-- The first scene has the role "hook": the viewer's problem and what they're about to see, within about eight seconds. The last scene has the role "cta" and says the call to action. Before it, one scene has the role "payoff" and shows the result on screen. Scenes in between have the role "step".
+- The first scene has the role "hook": the viewer's problem and what they're about to see, within about five seconds. The last scene has the role "cta" and says the call to action. Before it, one scene has the role "payoff" and shows the result on screen. Scenes in between have the role "step".
 - Follow one workflow in order. Each scene starts where the last one ended, or gives a page to open.
 - steps: one visible action each, as an instruction to the person recording. Name buttons and fields exactly as the findings do. Every scene has at least one step, even if it's only "Rest on the contacts list".
 - startUrl: copy an address from the pages list, or use the brief's applicationUrl.
-- narration describes what's on screen while it's spoken. Set claimsOutcome when it says something worked or finished.
-- onScreenText: up to three short labels, or none.`;
+- narration: one to three short sentences per scene. It fits what's on screen while it's spoken. Set claimsOutcome when it says something worked or finished.
+- onScreenText: up to two labels of three to six words, or none.`;
 
 export const SCENE_RULES = `${RULES}
 

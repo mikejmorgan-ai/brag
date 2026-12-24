@@ -20,7 +20,8 @@ export function start(command: "ffmpeg" | "ffprobe", args: string[], o: RunOptio
   const done = new Promise<{ stdout: Buffer; stderr: string }>((resolve, reject) => {
     const out: Buffer[] = [];
     let size = 0, stderr = "", failure: unknown;
-    const kill = (why: unknown) => { failure ??= why; child.kill("SIGKILL"); };
+    // Output nobody will read any more would keep a dead process "open" forever.
+    const kill = (why: unknown) => { failure ??= why; child.kill("SIGKILL"); if (o.streamOutput) child.stdout.destroy(); };
     const onAbort = () => kill(o.signal.reason);
     o.signal.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(() => kill(new JobError("media_timeout", "Processing a media file took too long.")), o.timeoutMs ?? 120_000);

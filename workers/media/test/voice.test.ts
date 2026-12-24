@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ElevenLabsProvider } from "../src/voice/elevenlabs.ts";
+import { ElevenLabsProvider, voiceSettings, FEATURED_VOICES } from "../src/voice/elevenlabs.ts";
 import { FixtureTtsProvider } from "../src/voice/fixture.ts";
 import { createTtsProvider, ttsUnavailable } from "../src/voice/provider.ts";
 import { children, hasMediaTools, run } from "../src/media/run.ts";
@@ -30,7 +30,8 @@ describe("ElevenLabs adapter", () => {
     reply = json(200, good, { "character-cost": "12" });
     const r = await say();
     expect(seen[0]).toMatchObject({ url: "/v1/text-to-speech/a%2Fb%3Fc/with-timestamps?output_format=mp3_44100_128", key: "test-key" });
-    expect(JSON.parse(seen[0]!.body)).toEqual({ text: "Hi you", model_id: "test-model" });
+    expect(JSON.parse(seen[0]!.body)).toEqual({ text: "Hi you", model_id: "test-model", voice_settings: { stability: 0.4, similarity_boost: 0.8, speed: 1.1 } });
+    expect(voiceSettings("eleven_multilingual_v2")).toMatchObject({ speed: 1.1, style: 0.35 });
     expect(r).toMatchObject({ mimeType: "audio/mpeg", characters: 6, estimatedCostUsd: null, config: { model: "test-model", outputFormat: "mp3_44100_128", billedCharacters: 12 } });
     expect(r.alignment?.words).toEqual([{ text: "Hi", startMs: 0, endMs: 200 }, { text: "you", startMs: 300, endMs: 600 }]);
     expect(JSON.stringify(r.config)).not.toContain("test-key");
@@ -43,7 +44,13 @@ describe("ElevenLabs adapter", () => {
   it("lists every page of voices", async () => {
     reply = (q, b, res) => json(200, q.url!.includes("next_page_token=n2") ? { voices: [{ voice_id: "2", name: "B", preview_url: null }], has_more: false, next_page_token: null }
       : { voices: [{ voice_id: "1", name: "A", verified_languages: [{ language: "en" }], preview_url: "https://x.example/a.mp3" }], has_more: true, next_page_token: "n2" })(q, b, res);
-    expect(await make().listVoices(new AbortController().signal)).toEqual([{ id: "1", name: "A", language: "en", previewUrl: "https://x.example/a.mp3" }, { id: "2", name: "B", language: null, previewUrl: null }]);
+    expect((await make().listVoices(new AbortController().signal)).slice(FEATURED_VOICES.length)).toEqual([{ id: "1", name: "A", language: "en", previewUrl: "https://x.example/a.mp3" }, { id: "2", name: "B", language: null, previewUrl: null }]);
+  });
+  it("offers the owner's narrators first, Hank as the default, without listing one twice", async () => {
+    reply = json(200, { voices: [{ voice_id: "9", name: "Other" }, { voice_id: FEATURED_VOICES[1].id, name: "Mark - long library name", preview_url: "https://x.example/m.mp3" }], has_more: false });
+    const list = await make().listVoices(new AbortController().signal);
+    expect(list.map((v) => v.name)).toEqual(["Hank, deep and engaging narrator", "Mark", "Alexandra", "Other"]);
+    expect(list[1]!.previewUrl).toBe("https://x.example/m.mp3");
   });
   it.each([
     [401, { detail: { status: "invalid_api_key", message: "Invalid API key test-key" } }, "tts_unauthorized", false],
@@ -102,15 +109,20 @@ describe("choosing a provider", () => {
   });
 });
 
-describe("fixture voice", () => {
-  it("speaks real sound whose timings match where the sound is", async () => {
-    const r = await new FixtureTtsProvider().synthesize({ text: "Open the list. Then stop.", voiceId: "fixture-slt", signal: AbortSignal.timeout(30_000) });
+describe("test narration", () => {
+  it("makes real sound whose timings match where the sound is", async () => {
+    const r = await new FixtureTtsProvider().synthesize({ text: "Open the list. Then stop.", voiceId: "fixture-beep-low", signal: AbortSignal.timeout(30_000) });
     const pcm = new Int16Array(r.audio.buffer.slice(44)), level = (from: number, to: number) => { const s = pcm.slice(from * 16, to * 16); return Math.sqrt(s.reduce((n, v) => n + v * v, 0) / Math.max(1, s.length)); };
     const w = r.alignment!.words;
     expect(w.map((x) => x.text)).toEqual(["Open", "the", "list.", "Then", "stop."]);
     for (const x of w) expect(level(x.startMs, x.endMs)).toBeGreaterThan(300);
     expect(level(w[2]!.endMs + 5, w[3]!.startMs - 5)).toBe(0);
   });
+});
+
+it("never uses a built-in speech synthesizer", () => {
+  const src = new URL("../src/", import.meta.url).pathname;
+  for (const f of readdirSync(src, { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".ts"))) expect(readFileSync(src + f, "utf8"), f).not.toMatch(/flite|espeak|festival|pico2wave/i);
 });
 
 describe("media processes", () => {

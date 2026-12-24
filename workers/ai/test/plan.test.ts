@@ -77,8 +77,8 @@ describe("outlines", () => {
     expect(settle(d).board.scenes[3]!.narration).toBe("Thanks for watching. Start free today.");
   });
   it("holds the script to the requested length", () => {
-    expect(targetWords(60)).toBe(150);
-    expect(checkOutline(outline(), ctx({ durationSeconds: 180 })).join()).toMatch(/must be between 315 and 450/);
+    expect(targetWords(60)).toBe(165);
+    expect(checkOutline(outline(), ctx({ durationSeconds: 180 })).join()).toMatch(/must be between 347 and 495/);
     expect(settle(outline(), ctx({ durationSeconds: 180 })).flags).toContainEqual({ sceneKey: null, text: expect.stringMatching(/asks for 180/) });
     expect(sceneSeconds("")).toBe(3); expect(sceneSeconds("word ".repeat(400))).toBe(90);
   });

@@ -23,6 +23,7 @@ Next.js on Vercel ── Supabase (Auth, Postgres + RLS, private Storage)
 | Renderer: canvas frames piped to FFmpeg, behind an adapter | Exact control over framing and timing from recorded events. Remotion needs a paid license for organizations over three people that automate renders ($0.01 per render, $100 a month minimum, checked December 2026). HyperFrames animates HTML; our source is real footage. |
 | FFmpeg runs as a separate process on our servers | Common builds are GPL because of x264. We don't distribute the binary or link to it. H.264 may involve patent licensing for commercial use; get legal advice before selling at volume. |
 | Planning providers: Claude, Gemini, Grok, DeepSeek | One adapter interface; the operator picks one by environment variable. |
+| ElevenLabs is the only narration voice | The owner rejected robotic synthesizers. Tests use beeps, and nothing falls back to a built-in voice. |
 | TypeScript 6.0 | `typescript-eslint` doesn't support 7 yet. |
 | Playwright pinned to 1.63.0 | Must match the browser build in the worker image. |
 | Founders record their own screen | Works for apps behind a login without Brag ever holding a customer's credentials or session. |

@@ -1,7 +1,7 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { allowedMutation, projectBrief, type Database, type JobKind, type ProjectBrief } from "@brag/contracts";
+import { allowedMutation, DURATION_LIMITS, projectBrief, type Database, type JobKind, type ProjectBrief } from "@brag/contracts";
 import type { AppContext } from "./session";
 import { sampleBrand, sampleProjects } from "./sample";
 
@@ -24,7 +24,7 @@ export const fromBrief = (b: ProjectBrief) => ({
 const SELECT = "id,name,brand_kit_id,updated_at,archived_at,project_briefs(*)" as const;
 type Row = { id: string; name: string; brand_kit_id: string | null; updated_at: string; archived_at: string | null; project_briefs: BriefRow[] };
 const toView = (r: Row): ProjectView => ({ id: r.id, name: r.name, brandKitId: r.brand_kit_id, updatedAt: r.updated_at, archived: !!r.archived_at,
-  brief: r.project_briefs[0] ? toBrief(r.project_briefs[0]) : projectBrief.parse({ applicationUrl: "", audience: "", objective: "", primaryWorkflow: "", featuresEmphasize: [], featuresExclude: [], durationSeconds: 90, aspectRatio: "16:9", tone: "clear", voiceId: "", callToAction: "", authorizedOrigins: [], allowedMutations: [], pronunciations: [] }) });
+  brief: r.project_briefs[0] ? toBrief(r.project_briefs[0]) : projectBrief.parse({ applicationUrl: "", audience: "", objective: "", primaryWorkflow: "", featuresEmphasize: [], featuresExclude: [], durationSeconds: DURATION_LIMITS.default, aspectRatio: "16:9", tone: "clear", voiceId: "", callToAction: "", authorizedOrigins: [], allowedMutations: [], pronunciations: [] }) });
 
 export async function listProjects(ctx: AppContext): Promise<ProjectView[]> {
   if (ctx.mode === "sample") return sampleProjects;
