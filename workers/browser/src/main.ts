@@ -1,5 +1,6 @@
 import { createWorkerDb, serve, type Handlers } from "@brag/jobs";
+import { browserUnavailable, createExploreHandler } from "./index.ts";
 
-/** Register a handler only when it is implemented. Unregistered kinds show "No worker online" in the app. */
-const handlers: Handlers = {};
-await serve({ db: createWorkerDb(), handlers });
+/** Automated rehearsal and capture are parked (docs/product.md), so only `explore` is registered. */
+const handlers: Handlers = { explore: createExploreHandler() };
+await serve({ db: createWorkerDb(), handlers, unavailable: browserUnavailable });
