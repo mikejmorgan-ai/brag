@@ -7,7 +7,7 @@ import { History, OldVersion } from "@/features/planning/history";
 import { OutlineEditor } from "@/features/planning/outline-editor";
 import { starterOutline } from "@/features/planning/outline";
 import { StartWriting } from "@/features/planning/start-writing";
-import { WatchedJob } from "@/features/planning/watched-job";
+import { JobPanel } from "@/components/job-panel";
 import { WorkerNote } from "@/features/planning/worker-note";
 import { getProject } from "@/lib/projects";
 import { getContext } from "@/lib/session";
@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {header}
       <div className="space-y-8">
         {asked && !viewing && asked !== latest?.id && <Notice tone="info" title="That version isn't in this project">Showing the newest one instead.</Notice>}
-        {job && <WatchedJob key={job.id} active={busy} jobId={job.id} title={JOB_TITLE[job.kind] ?? "Writing"} workerOnline={plan.ai[job.kind as keyof typeof plan.ai]?.online ?? false} />}
+        {job && <JobPanel key={job.id} active={busy} jobId={job.id} title={JOB_TITLE[job.kind] ?? "Writing"} workerOnline={plan.ai[job.kind as keyof typeof plan.ai]?.online ?? false} />}
         {!sample && (latest
           ? <details className="panel p-5"><summary className="font-semibold">Ideas from your app</summary><div className="mt-5 space-y-5"><WorkerNote worker={plan.ai.plan_concepts} />{ideas}</div></details>
           : <section aria-labelledby="ideas"><h2 id="ideas" className="mb-4 text-xl font-semibold">Ideas from your app</h2><div className="space-y-5">{(plan.hasEvidence || plan.ai.plan_concepts.blocked) && <WorkerNote worker={plan.ai.plan_concepts}><p>You can write the outline yourself below.</p></WorkerNote>}{ideas}</div></section>)}

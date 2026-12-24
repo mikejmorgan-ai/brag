@@ -47,7 +47,7 @@ export function CaptureStudio({ studio, projectId, selected }: { studio: Extract
               <p className="mt-3 text-sm text-muted">Aim for about {Math.round(scene.targetSeconds)} seconds.</p></div>
           </div>
         </section>
-        {scene.job && <JobPanel key={scene.job.id} jobId={scene.job.id} title="Checking your take" workerOnline={workerOnline || !!workerBlocked} />}
+        {scene.job && <JobPanel key={scene.job.id} jobId={scene.job.id} title="Checking your take" workerOnline={workerOnline || !!workerBlocked} active={scene.job.status === "queued" || scene.job.status === "running"} />}
         {scene.keptUpload && canEdit && <Notice tone="info" title="Your upload is still here"><p className="mb-3">You can check it again without recording.</p>
           <StartJobButton label="Check it again" variant="secondary" projectId={projectId} kind="process_recording" payload={{ uploadPath: scene.keptUpload }} storyboardVersionId={versionId} sceneKey={scene.sceneKey} /></Notice>}
         {/* Keyed, so changing the order never resets a recording in progress. */}

@@ -1,4 +1,4 @@
-import { WatchedJob } from "./watched-job";
+import { JobPanel } from "@/components/job-panel";
 import { buttonClass, EvidenceBadge, EmptyState, Notice, TextLink } from "@/components/ui";
 import Link from "next/link";
 import { AssessForm } from "./assess-form";
@@ -25,7 +25,7 @@ export function AssessmentView({ projectId, address, data, sample }: { projectId
       );
   return (
     <div className="space-y-8">
-      {job && <WatchedJob key={job.id} active={active} jobId={job.id} title="Reading your app" workerOnline={worker.online} />}
+      {job && <JobPanel key={job.id} active={active} jobId={job.id} title="Reading your app" workerOnline={worker.online} />}
       {wall && <Notice tone="blocked" title="Your app needs a login"><p>Brag only reads public pages and never signs in. You can still make the video: write the outline yourself, then record your own screen.</p><div className="mt-4">{byHand}</div></Notice>}
       {moved && !active && <Notice tone="info" title="Your app's address changed">What&apos;s below was read from {connection.baseUrl}. Read the new address to replace it.</Notice>}
       {!result && reader}

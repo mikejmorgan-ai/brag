@@ -11,12 +11,15 @@ interface JobData {
 }
 const ACTIVE: JobStatus[] = ["queued", "running"];
 
-/** Shows only persisted state and events. There is no percentage because workers don't report one. */
-export function JobPanel({ jobId, title, workerOnline }: { jobId: string; title: string; workerOnline: boolean }) {
+/**
+ * Shows only persisted state and events. There is no percentage because workers don't report one.
+ * `active` is whether the job was unfinished when the page rendered: a quick job can finish before the first check here.
+ */
+export function JobPanel({ jobId, title, workerOnline, active }: { jobId: string; title: string; workerOnline: boolean; active: boolean }) {
   const router = useRouter();
   const [data, setData] = useState<JobData | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const wasActive = useRef(false);
+  const wasActive = useRef(active);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined, live = true;
     const tick = async () => {
@@ -26,10 +29,10 @@ export function JobPanel({ jobId, title, workerOnline }: { jobId: string; title:
         const next = (await r.json()) as JobData;
         if (!live) return;
         setData(next); setProblem(null);
-        const active = ACTIVE.includes(next.job.status);
-        if (active) timer = setTimeout(tick, 1500);
+        const running = ACTIVE.includes(next.job.status);
+        if (running) timer = setTimeout(tick, 1500);
         else if (wasActive.current) router.refresh();
-        wasActive.current = active;
+        wasActive.current = running;
       } catch { if (live) { setProblem("Can't reach Brag right now. Retrying."); timer = setTimeout(tick, 5000); } }
     };
     void tick();

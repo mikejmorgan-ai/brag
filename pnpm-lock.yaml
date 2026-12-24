@@ -162,6 +162,9 @@ importers:
       '@brag/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@brag/security':
+        specifier: workspace:*
+        version: link:../../packages/security
       tsx:
         specifier: ^4
         version: 4.23.16
