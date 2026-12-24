@@ -27,7 +27,7 @@ async function approve(s: SceneSpec, parent: string | null) {
 }
 async function upload(body: Uint8Array, ext = "webm", owner = t) {
   const path = `${owner.workspaceId}/${owner.projectId}/${randomUUID()}.${ext}`;
-  const { error } = await owner.db.storage.from("recordings").upload(path, body, { contentType: `video/${ext}` });
+  const { error } = await owner.db.storage.from("recordings").upload(path, body, { contentType: ext === "mov" ? "video/quicktime" : `video/${ext}` });
   if (error) throw error;
   return path;
 }
@@ -42,7 +42,7 @@ const exists = async (path: string) => !(await admin.storage.from("recordings").
 const runsOf = async (id: string) => (await admin.from("scene_runs").select().eq("job_id", id)).data!;
 const leftovers = () => readdirSync(tmpdir()).filter((n) => n.startsWith("brag-ingest-"));
 async function process(file: string) {
-  const path = await upload(readFileSync(file), file.endsWith("mp4") ? "mp4" : "webm");
+  const path = await upload(readFileSync(file), file.split(".").pop()!);
   const id = await enqueue(path);
   await runner().runOnce();
   return { id, path, job: await job(id) };
@@ -104,6 +104,7 @@ describe("recordings that pass", () => {
     const { art } = await expectReady(await process(f));
     expect(art.metadata).toMatchObject({ source: { audioRemoved: true, codec: "h264" } });
   });
+  it("a Mac-style .mov", async () => { await expectReady(await process(make("mac.mov", "testsrc2=s=2880x1800:r=30:d=3", ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]))); });
   it("odd sizes fit without cropping", async () => {
     const { picture } = await expectReady(await process(make("odd.webm", "testsrc2=s=1367x771:r=25:d=3")));
     expect(picture.width / picture.height).toBeCloseTo(1367 / 771, 1);

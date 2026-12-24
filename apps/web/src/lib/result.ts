@@ -13,10 +13,10 @@ export function invalid(error: z.ZodError): ActionResult<never> {
 
 const MESSAGES: Record<string, string> = {
   forbidden: "You don't have permission to do that in this workspace.",
-  storyboard_not_approved: "Approve the current storyboard first. Editing it withdraws the earlier approval.",
-  scene_not_found: "That scene isn't in the approved storyboard.",
-  stale_parent: "Someone saved a newer version of this storyboard. Reload to see it before saving.",
-  not_latest_version: "A newer storyboard version exists. Approve that one instead.",
+  storyboard_not_approved: "Approve your script first. Editing it withdraws the earlier approval.",
+  scene_not_found: "That scene isn't in the approved script.",
+  stale_parent: "Someone saved a newer version of this script. Reload to see it before saving.",
+  not_latest_version: "A newer version of this script exists. Approve that one instead.",
   unknown_evidence: "A scene refers to evidence that isn't in this project.",
   daily_limit_reached: "You've reached today's free limit for this step. It resets over the next 24 hours.",
   already_submitted: "This project already has a video in review. Withdraw it first to send a new one.",

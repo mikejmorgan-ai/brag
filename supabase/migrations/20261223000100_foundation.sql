@@ -628,6 +628,8 @@ create policy reviewer_read on public.funding_submissions for select to authenti
 -- Verification status is written by workers only.
 grant insert (workspace_id, project_id, base_url, allowed_origins, dependency_origins, access_mode, limits),
   delete on public.application_connections to authenticated;
+-- Allowing another file host must not discard earlier findings.
+grant update (dependency_origins) on public.application_connections to authenticated;
 
 -- RPC: workspaces ---------------------------------------------------------------
 
@@ -979,7 +981,7 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 
 -- Raw screen recordings. Deleted by the worker once the checked copy is saved.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
-  ('recordings', 'recordings', false, 524288000, array['video/webm', 'video/mp4'])
+  ('recordings', 'recordings', false, 524288000, array['video/webm', 'video/mp4', 'video/quicktime'])
   on conflict (id) do update set public = false;
 create policy brag_recording_insert on storage.objects for insert to authenticated
   with check (bucket_id = 'recordings' and (storage.foldername(name))[1] in

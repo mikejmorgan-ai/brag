@@ -151,7 +151,7 @@ test("upload an existing file; a blank one is rejected with the reason", async (
   await page.goto(url);
   const pick = page.getByLabel("Upload a screen recording");
   await pick.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
-  await expect(page.getByText("Use a WebM or MP4 screen recording.")).toBeVisible();
+  await expect(page.getByText("Use a MOV, MP4 or WebM screen recording.")).toBeVisible();
   const { execFileSync } = await import("node:child_process");
   const blank = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=white:s=1280x720:r=30:d=4", "-c:v", "libvpx", "-f", "webm", "-"]);
   await pick.setInputFiles({ name: "blank.webm", mimeType: "video/webm", buffer: blank });

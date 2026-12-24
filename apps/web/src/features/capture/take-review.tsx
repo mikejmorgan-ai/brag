@@ -44,7 +44,7 @@ export function TakeReview({ take, recorder, projectId, versionId, sceneKey, onS
         if (canceled.current) return;
         if (!ticket.ok) return setStep({ name: "failed", message: ticket.error });
         progress.current = { path: ticket.data.path, done: false, upload: new ResumableUpload({ baseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL!, apiKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-          token: ticket.data.token, path: ticket.data.path, file: take.blob, contentType: `video/${take.type}` }) };
+          token: ticket.data.token, path: ticket.data.path, file: take.blob, contentType: take.type === "mov" ? "video/quicktime" : `video/${take.type}` }) };
       }
       const p = progress.current;
       if (!p.done) { await p.upload.run((sent) => setStep({ name: "sending", sent })); p.done = true; }
@@ -70,7 +70,7 @@ export function TakeReview({ take, recorder, projectId, versionId, sceneKey, onS
         onError={() => setUnplayable(true)}
         // Browser recordings don't store their length. Jumping to the end once makes the player work it out.
         onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.duration === Infinity) { v.ontimeupdate = () => { v.ontimeupdate = null; v.currentTime = 0; }; v.currentTime = 1e7; } }} />
-      {unplayable && <div className="mt-4"><Notice tone="error" title="This browser can't play that file">You can still send it, and Brag will check it. If that fails, use a WebM or MP4 file.</Notice></div>}
+      {unplayable && <div className="mt-4"><Notice tone="error" title="This browser can't play that file">You can still send it, and Brag will check it. If that fails, use an MP4 or WebM file.</Notice></div>}
       {step.name === "failed" && <div className="mt-4"><Notice tone="error" title="Your recording wasn't sent">{step.message} The recording is still on this computer.</Notice></div>}
       {sending ? (
         <div className="mt-5">

@@ -30,7 +30,11 @@ export async function lookAtApp(input: z.input<typeof look>): Promise<ActionResu
   const { data: old, error } = await ctx.db.from("application_connections").select("id,base_url,allowed_origins,dependency_origins").eq("project_id", r.data.projectId).maybeSingle();
   if (error) return dbError(error);
   const wanted = [...new Set([...(old?.base_url === url.href ? old.dependency_origins : []), ...extra])].slice(0, 20);
-  let id = old && old.base_url === url.href && same(old.allowed_origins, brief.authorizedOrigins) && same(old.dependency_origins, wanted) ? old.id : null;
+  let id = old && old.base_url === url.href && same(old.allowed_origins, brief.authorizedOrigins) ? old.id : null;
+  if (id && old && !same(old.dependency_origins, wanted)) {
+    const u = await ctx.db.from("application_connections").update({ dependency_origins: wanted }).eq("id", id);
+    if (u.error) return dbError(u.error);
+  }
   if (!id) {
     if (old) { const d = await ctx.db.from("application_connections").delete().eq("id", old.id); if (d.error) return dbError(d.error); }
     const c = await ctx.db.from("application_connections").insert({ workspace_id: ctx.workspaceId, project_id: r.data.projectId, base_url: url.href, allowed_origins: brief.authorizedOrigins, dependency_origins: wanted }).select("id").single();

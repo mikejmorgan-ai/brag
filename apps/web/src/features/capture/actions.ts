@@ -4,7 +4,7 @@ import { z } from "zod";
 import { fail, invalid, ok, SAMPLE_READ_ONLY, type ActionResult } from "@/lib/result";
 import { getContext } from "@/lib/session";
 
-const request = z.object({ projectId: z.uuid(), type: z.enum(["webm", "mp4"]) });
+const request = z.object({ projectId: z.uuid(), type: z.enum(["webm", "mp4", "mov"]) });
 export interface UploadTicket { path: string; token: string }
 
 /** The server picks the private path and signs it for one upload. The browser never gets to name a location. */

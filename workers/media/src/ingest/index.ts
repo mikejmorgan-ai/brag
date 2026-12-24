@@ -15,7 +15,7 @@ type Ctx = JobContext<"process_recording">;
 /** Exactly <workspace>/<project>/<uuid>.<ext> for this job's own workspace and project. No other shape is opened or deleted. */
 function ownPath({ job, payload }: Ctx): string {
   const [ws, project, name, ...rest] = payload.uploadPath.split("/");
-  if (rest.length || ws !== job.workspace_id || project !== job.project_id || !new RegExp(`^${UUID}\\.(webm|mp4)$`).test(name ?? ""))
+  if (rest.length || ws !== job.workspace_id || project !== job.project_id || !new RegExp(`^${UUID}\\.(webm|mp4|mov)$`).test(name ?? ""))
     throw new JobError("recording_not_yours", "That recording doesn't belong to this project.");
   return payload.uploadPath;
 }

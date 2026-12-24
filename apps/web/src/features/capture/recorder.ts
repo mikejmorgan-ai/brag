@@ -11,7 +11,7 @@ const BITS_PER_SECOND = 12_000_000;
 const TYPES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/mp4;codecs=avc1.640028", "video/webm", "video/mp4"];
 
 export type Surface = "browser" | "window" | "monitor" | "unknown";
-export interface Take { info: TakeInfo | null; blob: Blob; type: "webm" | "mp4"; url: string; endedBy: "you" | "sharing" | "limit" | "file" | "saved" }
+export interface Take { info: TakeInfo | null; blob: Blob; type: "webm" | "mp4" | "mov"; url: string; endedBy: "you" | "sharing" | "limit" | "file" | "saved" }
 export type Phase =
   | { name: "idle"; error?: { title: string; detail: string } }
   | { name: "choosing" } | { name: "ready" } | { name: "countdown"; left: number }
@@ -19,7 +19,7 @@ export type Phase =
 export interface RecorderState { phase: Phase; surface: Surface | null; cues: Window | null; hidden: boolean }
 export interface SceneRef { projectId: string; sceneKey: string; captureHash: string; steps: number }
 
-export const typeOf = (mime: string): "webm" | "mp4" => (mime.includes("mp4") ? "mp4" : "webm");
+export const typeOf = (mime: string): "webm" | "mp4" | "mov" => (mime.includes("quicktime") ? "mov" : mime.includes("mp4") ? "mp4" : "webm");
 export const canRecord = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices;
 
 interface PictureInPicture { requestWindow(o: { width: number; height: number; preferInitialWindowPlacement?: boolean }): Promise<Window> }

@@ -175,11 +175,11 @@ function BeforeYouRecord({ open }: { open: boolean }) {
 function UploadFile({ onFile, onProblem }: { onFile: (f: Blob) => void; onProblem: (p: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return <>
-    <input ref={input} type="file" accept="video/webm,video/mp4,.webm,.mp4" className="sr-only" tabIndex={-1} aria-label="Upload a screen recording" onChange={(e) => {
+    <input ref={input} type="file" accept="video/webm,video/mp4,video/quicktime,.webm,.mp4,.mov" className="sr-only" tabIndex={-1} aria-label="Upload a screen recording" onChange={(e) => {
       const f = e.target.files?.[0]; e.target.value = "";
       if (!f) return;
-      const type = /\.mp4$/i.test(f.name) || f.type === "video/mp4" ? "video/mp4" : /\.webm$/i.test(f.name) || f.type === "video/webm" ? "video/webm" : null;
-      if (!type) return onProblem("Use a WebM or MP4 screen recording.");
+      const type = /\.mp4$/i.test(f.name) || f.type === "video/mp4" ? "video/mp4" : /\.webm$/i.test(f.name) || f.type === "video/webm" ? "video/webm" : /\.mov$/i.test(f.name) || f.type === "video/quicktime" ? "video/quicktime" : null;
+      if (!type) return onProblem("Use a MOV, MP4 or WebM screen recording.");
       if (f.size > MAX_FILE) return onProblem("That file is larger than 500 MB. Use a shorter recording.");
       onFile(f.slice(0, f.size, type));
     }} />
