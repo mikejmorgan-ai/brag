@@ -12,6 +12,7 @@
 - Zooms are spring-eased, set off just before the mark, and pull back between marks.
 - The music is an original track made in code (`workers/media/src/compose/music.ts`). It drops to 12% under speech.
 - The target is 45 seconds. 20 to 180 is allowed.
+- Narrators: Hank is the default, with Mark and Alexandra offered next. Other voices in the provider account follow.
 
 ## Not checked yet
 - Live AI and ElevenLabs calls. The adapters follow the providers' docs and are tested against local mock servers.

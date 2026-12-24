@@ -4,7 +4,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ElevenLabsProvider, voiceSettings } from "../src/voice/elevenlabs.ts";
+import { ElevenLabsProvider, voiceSettings, FEATURED_VOICES } from "../src/voice/elevenlabs.ts";
 import { FixtureTtsProvider } from "../src/voice/fixture.ts";
 import { createTtsProvider, ttsUnavailable } from "../src/voice/provider.ts";
 import { children, hasMediaTools, run } from "../src/media/run.ts";
@@ -44,7 +44,13 @@ describe("ElevenLabs adapter", () => {
   it("lists every page of voices", async () => {
     reply = (q, b, res) => json(200, q.url!.includes("next_page_token=n2") ? { voices: [{ voice_id: "2", name: "B", preview_url: null }], has_more: false, next_page_token: null }
       : { voices: [{ voice_id: "1", name: "A", verified_languages: [{ language: "en" }], preview_url: "https://x.example/a.mp3" }], has_more: true, next_page_token: "n2" })(q, b, res);
-    expect(await make().listVoices(new AbortController().signal)).toEqual([{ id: "1", name: "A", language: "en", previewUrl: "https://x.example/a.mp3" }, { id: "2", name: "B", language: null, previewUrl: null }]);
+    expect((await make().listVoices(new AbortController().signal)).slice(FEATURED_VOICES.length)).toEqual([{ id: "1", name: "A", language: "en", previewUrl: "https://x.example/a.mp3" }, { id: "2", name: "B", language: null, previewUrl: null }]);
+  });
+  it("offers the owner's narrators first, Hank as the default, without listing one twice", async () => {
+    reply = json(200, { voices: [{ voice_id: "9", name: "Other" }, { voice_id: FEATURED_VOICES[1].id, name: "Mark - long library name", preview_url: "https://x.example/m.mp3" }], has_more: false });
+    const list = await make().listVoices(new AbortController().signal);
+    expect(list.map((v) => v.name)).toEqual(["Hank, deep and engaging narrator", "Mark", "Alexandra", "Other"]);
+    expect(list[1]!.previewUrl).toBe("https://x.example/m.mp3");
   });
   it.each([
     [401, { detail: { status: "invalid_api_key", message: "Invalid API key test-key" } }, "tts_unauthorized", false],
