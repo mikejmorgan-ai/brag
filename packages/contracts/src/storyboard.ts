@@ -23,7 +23,7 @@ export const assertion = z.discriminatedUnion("kind", [assertVisible, assertText
 export type Assertion = z.infer<typeof assertion>;
 
 export const sceneAction = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("navigate"), url: z.url().max(2048) }),
+  z.object({ kind: z.literal("navigate"), url: z.url({ protocol: /^https?$/ }).max(2048) }),
   z.object({ kind: z.literal("click"), target: locator }),
   z.object({ kind: z.literal("fill"), target: locator, value: z.string().max(1000) }),
   z.object({ kind: z.literal("select"), target: locator, option: z.string().min(1).max(200) }),
@@ -54,7 +54,7 @@ export const sceneSpec = z.object({
   sceneKey: uuid,
   title: z.string().trim().min(1).max(160),
   goal: z.string().trim().min(1).max(500),
-  start: z.object({ url: z.url().max(2048), state: z.string().max(500).default("") }),
+  start: z.object({ url: z.url({ protocol: /^https?$/ }).max(2048), state: z.string().max(500).default("") }),
   preconditions: z.array(assertion).max(10).default([]),
   /** Automated scenes only. */
   actions: z.array(sceneAction).max(40).default([]),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const uuid = z.uuid();
-export const httpsUrl = z.url().max(2048);
+export const httpsUrl = z.url({ protocol: /^https?$/ }).max(2048);
 export const origin = z.string().max(300).refine((v) => {
   try { return new URL(v).origin === v; } catch { return false; }
 }, "Must be an origin such as https://app.example.com");
