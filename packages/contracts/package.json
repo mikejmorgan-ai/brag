@@ -1,0 +1,4 @@
+{ "name": "@brag/contracts", "version": "0.0.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "zod": "^4", "@supabase/supabase-js": "^2.121.0" } }

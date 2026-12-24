@@ -1,169 +1,36 @@
-# /brag
+# Brag by AI Venture Holdings
 
-**You built it. Now brag.**
+A free walkthrough video generator for SaaS founders.
 
-> **Want a video without running `/brag` yourself?** Paste your site's link at [letsbrag.app](https://letsbrag.app).
+Enter your app's address, get an outline and script, record your own screen with cues, and Brag adds the voice and finishes the video. See [product direction](docs/product.md).
 
-[![the /brag launch site — you built it, now brag](docs/assets/hero.png)](https://latent-spaces.github.io/brag/)
+## Run it locally
 
-`/brag` is an agent skill that turns the project you created into a short, shareable launch video — music, motion, and share copy included. One command, powered by [Hyperframes](https://hyperframes.heygen.com/).
-
-The looping video on the [launch site](https://latent-spaces.github.io/brag/) was made by `/brag` on this very repo. 
-
-## Rather not run it yourself? Use letsbrag.app
-
-[letsbrag.app](https://letsbrag.app) runs `/brag` for you. Paste your site's link and get a 20-second launch video with music, motion, and share copy. No setup, no subscription.
-
-The skill stays free and open source. Install it below and run it yourself anytime.
-
-## New: `/brag-slim`
-
-**`/brag-slim` gives the latest models more creative control.** The model designs the visuals, composes the soundtrack, and edits them into a launch video for your project.
-
-No Hyperframes, no bundled assets, same creative rules.
-
-Just tell your agent: *let's /brag about this.*
-
-When your agent can identify its active model as GPT‑6.3 Astra, Opus 5.5, Sonnet 5.5, Fable 5.2, or a later version of any of them, `/brag` switches to `/brag-slim` automatically. You can also invoke `/brag-slim` directly. Use `/brag --full` for the Hyperframes workflow or `/brag --voice` for narration.
-
-**Install just `/brag-slim`:**
+Needs Node 22+, pnpm 10, Docker and FFmpeg.
 
 ```bash
-npx skills add https://github.com/latent-spaces/brag --skill brag-slim
+pnpm install
+pnpm exec playwright install chromium   # from packages/browser, first time only
+pnpm db:start        # local Supabase
+pnpm db:reset        # apply migrations
+pnpm env:local       # writes ignored env files for the local stack
+pnpm dev             # http://localhost:3000
 ```
 
-([browse /brag-slim on skills.sh](https://www.skills.sh/latent-spaces/brag/brag-slim))
+Workers, each in its own terminal: `node --env-file=.env --import tsx workers/<ai|browser|media>/src/main.ts`.
 
-Already have the Claude Code `/brag` plugin? `/brag-slim` is included from version 0.4.0. Run `claude plugin update brag` to get it.
+To look at the interface without a database, leave Supabase unset and run `BRAG_SAMPLE_MODE=1 pnpm dev`. It is labeled, read-only and unavailable in production.
 
-## Install /brag
-
-**Codex:**
+## Check it
 
 ```bash
-codex plugin marketplace add latent-spaces/brag
-codex plugin add brag@brag
+pnpm typecheck && pnpm lint && pnpm build
+pnpm test            # unit, database and browser tests (local stack required)
+pnpm test:e2e        # production build in a real browser
 ```
 
-To update it later:
+## Where things are
 
-```bash
-codex plugin marketplace upgrade brag
-codex plugin add brag@brag
-```
+`apps/web` app · `packages/contracts` shared schemas · `packages/security` network and action policy · `packages/browser` locked-down sessions · `packages/jobs` queue runner · `workers/*` · `supabase/migrations` · `fixtures/demo-app` test-only app
 
-The Codex plugin includes `/brag-slim` as well as `/brag`.
-
-**Claude Code:**
-
-```bash
-/plugin marketplace add latent-spaces/brag
-/plugin install brag@brag
-```
-
-Then run `/brag` inside any project. The plugin includes `/brag-slim` too.
-
-**Any other agent** — one command via the [`skills`](https://github.com/vercel-labs/skills) CLI (Cursor, Codex, Copilot, Gemini CLI, opencode, and more):
-
-```bash
-npx skills add https://github.com/latent-spaces/brag --skill brag
-```
-
-Add `-g` to install globally (available in every project); drop it to scope to the current one. ([browse on skills.sh](https://www.skills.sh/latent-spaces/brag/brag))
-
-<details>
-<summary>No installer? Copy the skill directly.</summary>
-
-```bash
-rsync -a --exclude '.DS_Store' skills/brag/ ~/.claude/skills/brag/
-rsync -a --exclude '.DS_Store' skills/brag-slim/ ~/.claude/skills/brag-slim/  # optional: the /brag-slim command
-```
-
-Restart Claude Code after copying.
-</details>
-
-### Also works with
-
-This repo exposes the skill at every agent's standard discovery path via symlinks. No extra config needed.
-
-| Agent | How it discovers |
-|---|---|
-| **Google Antigravity** | Auto-detects from `.agents/skills/brag/` at project root or `~/.gemini/config/skills/brag/` globally |
-| **opencode** | Auto-detects from `.opencode/skills/brag/` at project root |
-| **Codex CLI** | Reads `.agents/skills/brag/`, walking up to repo root |
-| **Claude Code** | Also reads `.claude/skills/brag/` (in addition to the `.claude-plugin/` marketplace install above) |
-| **Other agents** | Point custom instructions at `skills/brag/SKILL.md` — see [`docs/other-agents.md`](docs/other-agents.md) |
-
-> **Windows users:** Git requires `git config core.symlinks true` (or `git clone -c core.symlinks=true`) and Windows Developer Mode or Administrator privileges to create symlinks. If symlinks don't work on your system, copy `skills/brag/` to the agent's skill directory manually instead.
-
-## Use it
-
-From any project directory, ask your agent:
-
-```text
-let's /brag
-```
-
-Or steer the tone:
-
-```text
-/brag --tone "fake Series A launch from 2016"
-```
-
-Voiceover is off by default. Enable it explicitly with:
-
-```text
-/brag --voice
-```
-
-Narration uses Kokoro through Hyperframes when enabled.
-
-You get a `brag-output/` folder with the plan, a composition brief, share copy, and the rendered `brag.mp4`.
-
-## How it works
-
-`/brag` owns the story — the product angle, tone, and which moments to show. It hands a focused brief to [Hyperframes](https://hyperframes.heygen.com/), which builds, times, and renders the video.
-
-## Requirements
-
-- An agent that supports Agent Skills — Claude Code, opencode, Codex CLI, or any agent with custom instructions (see "Also works with" above)
-- Node.js 22+
-- FFmpeg on `PATH`
-- Hyperframes CLI — `npx hyperframes` (check it with `npx hyperframes doctor`)
-
-## What's in this repo
-
-- `skills/brag/` — the skill, references, and bundled music + SFX
-- `skills/brag-slim/` — `/brag-slim`, the single-file skill for GPT‑6.3 Astra, Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and later versions
-- `examples/` — fake product sites used as a benchmark suite
-- `docs/` — the launch site (GitHub Pages)
-- `plugin.json` — portable Agent Plugins manifest
-- `.codex-plugin/` — Codex compatibility manifest
-- `.claude-plugin/` — Claude Code manifest + shared marketplace catalog (also recognized by Codex)
-- `.claude/skills/brag/` — symlink → `skills/brag/` (Claude Code discovery)
-- `.claude/skills/brag-slim/` — symlink → `skills/brag-slim/`
-- `.agents/skills/brag/` — symlink → `skills/brag/` (Codex CLI + opencode discovery)
-- `.agents/skills/brag-slim/` — symlink → `skills/brag-slim/`
-- `.opencode/skills/brag/` — symlink → `skills/brag/` (opencode discovery)
-- `.opencode/skills/brag-slim/` — symlink → `skills/brag-slim/`
-
-## Credits
-
-- Music — [ende.app](https://ende.app/en) "Happy Beats / Business Moves" (CC BY 4.0)
-- Sound effects — [Kenney](https://kenney.nl/)
-- Video generation — [Hyperframes](https://hyperframes.heygen.com/)
-- Fake demo sites — built with [Impeccable](https://impeccable.style/)
-
-## Contributing
-
-Contributions, ideas, and new demo brags are welcome — open an issue or a PR.
-
-## Star History
-
-<a href="https://www.star-history.com/?type=date&repos=latent-spaces%2Fbrag">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=latent-spaces/brag&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=latent-spaces/brag&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=latent-spaces/brag&type=date&legend=top-left" />
- </picture>
-</a>
+Read [architecture](docs/architecture.md), [contracts and ownership](docs/contracts.md), [quality rubric](docs/quality-rubric.md), [upstream reuse](docs/upstream-reuse.md) and [status](STATUS.md). Variable names are in `.env.example`; there are no values in the repo.
