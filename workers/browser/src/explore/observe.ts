@@ -41,16 +41,17 @@ export async function readPage(page: Page, httpStatus: number | null): Promise<P
   const snapshot = await takeSnapshot(page);
   const { nodes } = snapshot;
 
+  // Keep this free of named functions: the loader that runs the worker wraps them in a helper that doesn't exist in the page.
   const dom = await page.evaluate(() => {
-    const shown = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+    const shown = [...document.querySelectorAll("a[href],input,select,textarea,table")]
+      .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== "hidden");
     return {
-      links: [...document.querySelectorAll("a[href]")].filter(shown).slice(0, 400).map((a) => ({
-        label: (a.getAttribute("aria-label") || (a as HTMLElement).innerText || a.querySelector("img")?.alt || "").trim(), href: (a as HTMLAnchorElement).href })),
-      inputs: [...document.querySelectorAll("input,select,textarea")].filter(shown).slice(0, 200).map((e) => {
-        const i = e as HTMLInputElement;
-        return { label: (i.getAttribute("aria-label") || i.labels?.[0]?.innerText || i.placeholder || "").trim(), type: i.type || e.tagName.toLowerCase(), required: i.required };
-      }).filter((i) => !["hidden", "submit", "button", "reset", "image"].includes(i.type)),
-      tables: [...document.querySelectorAll("table")].filter(shown).slice(0, 10).map((t) => ({ columns: [...t.querySelectorAll("th")].map((h) => h.innerText.trim()).filter(Boolean).slice(0, 12), rows: t.tBodies[0]?.rows.length ?? 0 })),
+      links: shown.filter((e) => e instanceof HTMLAnchorElement).slice(0, 400).map((a) => ({
+        label: (a.getAttribute("aria-label") || a.innerText || a.querySelector("img")?.alt || "").trim(), href: a.href })),
+      inputs: shown.filter((e) => e instanceof HTMLInputElement || e instanceof HTMLSelectElement || e instanceof HTMLTextAreaElement).slice(0, 200).map((i) => ({
+        label: (i.getAttribute("aria-label") || i.labels?.[0]?.innerText || i.getAttribute("placeholder") || "").trim(), type: i.type || i.tagName.toLowerCase(), required: i.required }))
+        .filter((i) => !["hidden", "submit", "button", "reset", "image"].includes(i.type)),
+      tables: shown.filter((e) => e instanceof HTMLTableElement).slice(0, 10).map((t) => ({ columns: [...t.querySelectorAll("th")].map((h) => h.innerText.trim()).filter(Boolean).slice(0, 12), rows: t.tBodies[0]?.rows.length ?? 0 })),
     };
   });
 
