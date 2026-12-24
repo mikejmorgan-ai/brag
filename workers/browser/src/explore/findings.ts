@@ -7,7 +7,7 @@ export interface WorkflowCandidate { name: string; steps: WorkflowStep[]; prereq
 
 const list = (items: string[], max = 8) => items.length > max ? `${items.slice(0, max).join(", ")} and ${items.length - max} more` : items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0] ?? "";
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const q = (s: string) => `“${cut(s, 120)}”`;
+const q = (s: string) => `“${cut(s.replace(/(?<!\.)\.$/, ""), 120)}”`;
 export const pageName = (p: Pick<PageRecord, "url" | "title" | "observation">) => cut(p.observation.headings[0] || p.title || new URL(p.url).pathname, 80);
 
 /** RFC 6901, for refs we write ourselves. Returns undefined when nothing is there. */
@@ -72,7 +72,9 @@ export function workflowCandidates(pages: PageRecord[]): WorkflowCandidate[] {
       steps: [open(p), { text: `Choose ${q(t.name)}`, url: p.url }], prerequisites: [],
     });
     const table = o.outputs.find((x) => x.startsWith("Table with "));
-    const detail = !table ? undefined : o.navigation.map((n) => ({ n, to: pages.find((x) => x !== p && x.url === n.href.split("#")[0]) }))
+    // A record is linked from its list. A link found on other pages too is the app's menu.
+    const elsewhere = new Set(pages.filter((x) => x !== p).flatMap((x) => x.observation.navigation.map((n) => n.href)));
+    const detail = !table ? undefined : o.navigation.filter((n) => !elsewhere.has(n.href)).map((n) => ({ n, to: pages.find((x) => x !== p && x.url === n.href.split("#")[0]) }))
       .find(({ to, n }) => to?.observation.headings[0] === n.label);
     if (detail?.to) out.push({
       name: `Open a record from ${pageName(p)}`, pageUrl: p.url,

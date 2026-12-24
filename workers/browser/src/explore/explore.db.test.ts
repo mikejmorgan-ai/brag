@@ -63,6 +63,7 @@ describe("exploring the fixture app", () => {
 
     const workflows = (await t.db.from("workflows").select()).data!;
     expect(workflows.map((w) => w.name)).toEqual(expect.arrayContaining(["Add contact", "View summary (Insights)", "Open a record from Contacts"]));
+    expect((workflows.find((w) => w.name.startsWith("Open a record"))!.steps as { text: string }[]).map((s) => s.text)).toEqual(["Open “Contacts”", "Choose “Avery Lund”", "See “Avery Lund”"]);
     expect(workflows.every((w) => w.evidence_status === "inferred")).toBe(true);
 
     const shots = (await t.db.from("artifacts").select().eq("kind", "page_screenshot")).data!;

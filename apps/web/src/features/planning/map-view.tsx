@@ -53,7 +53,7 @@ export function MapContent({ project, view, online }: { project: ProjectView; vi
       {busy && <RefreshWhenDone jobId={job.id} />}
 
       {!result && !refused && (busy ? <div className="flex flex-wrap items-center gap-4 text-muted"><p>You don't have to wait for this.</p>{write(false)}</div>
-        : <EmptyState title="Let Brag look at your app first" action={<div className="flex flex-wrap items-start gap-3">
+        : <EmptyState title={online ? "Let Brag look at your app first" : "Write your outline yourself"} action={<div className="flex flex-wrap items-start gap-3">
           {online ? <><LookButton projectId={project.id} label="Look at my app" />{write(false)}</> : <>{write(true)}<LookButton projectId={project.id} label="Look at my app" variant="secondary" /></>}</div>}>
           <p>Brag opens the public pages at {new URL(project.brief.applicationUrl || "https://example.com").host}, takes pictures and notes what's there, so your script uses your app's real words. It only looks. It never signs in, fills in a form or changes anything.</p>
           <p className="mt-3">This is optional. If your app is behind a login, write the outline yourself.</p>

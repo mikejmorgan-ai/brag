@@ -71,7 +71,7 @@ export function ScriptEditor({ projectId, latest, evidence, canRewrite, check, b
   const visible = (key: string) => [...problems.filter((p) => p.sceneKey === key && (showAll || p.severity === "suggestion")),
     // Anything the server found that this page can't work out for itself.
     ...refused.filter((r) => r.sceneKey === key && !problems.some((p) => p.sceneKey === key && p.code === r.code) && !["fill_in", "unseen_step"].includes(r.code))];
-  const whole = problems.filter((p) => p.sceneKey === null && p.code !== "too_short" && (showAll || p.severity === "suggestion"));
+  const whole = problems.filter((p) => p.sceneKey === null && !["too_short", "off_target"].includes(p.code) && (showAll || p.severity === "suggestion"));
 
   const goTo = (key: string, field?: Problem) => {
     const card = document.getElementById(`scene-${key}`);

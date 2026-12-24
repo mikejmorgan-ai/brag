@@ -26,7 +26,7 @@ export function Ideas({ projectId, parentId, ideas }: { projectId: string; paren
               {idea.supporting.length > 0 && <div><dt className="text-sm text-muted">Also shows</dt><dd>{idea.supporting.join(", ")}</dd></div>}
               <div><dt className="text-sm text-muted">Closing line</dt><dd>{idea.cta}</dd></div>
             </dl></details>
-          {[...idea.missingEvidence, ...idea.prerequisites].length > 0 && <ul className="mt-4 space-y-1 text-sm text-warn">{[...idea.missingEvidence, ...idea.prerequisites].slice(0, 4).map((m) => <li key={m}>{m}</li>)}</ul>}
+          {[...idea.missingEvidence, ...idea.prerequisites.map((p) => `Have ready: ${p}`)].length > 0 && <ul className="mt-4 space-y-1 text-sm text-warn">{[...idea.missingEvidence, ...idea.prerequisites.map((p) => `Have ready: ${p}`)].slice(0, 4).map((m) => <li key={m}>{m}</li>)}</ul>}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
             <Button disabled={pending} onClick={() => start(async () => {
               const r = await writeFromIdea({ projectId, conceptId: id, parentId, idempotencyKey: key });
