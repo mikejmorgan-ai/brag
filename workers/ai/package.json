@@ -1,0 +1,4 @@
+{ "name": "@brag/worker-ai", "version": "0.0.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p .", "start": "tsx src/main.ts" },
+  "dependencies": { "tsx": "^4", "@brag/contracts": "workspace:*", "@brag/jobs": "workspace:*", "@anthropic-ai/sdk": "latest", "zod": "^4" } }

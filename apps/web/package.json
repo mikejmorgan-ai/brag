@@ -1,0 +1,17 @@
+{
+  "name": "@brag/web", "version": "0.0.0", "private": true, "type": "module",
+  "scripts": {
+    "dev": "next dev", "build": "next build", "start": "next start",
+    "typecheck": "next typegen && tsc -p .", "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@brag/contracts": "workspace:*", "@brag/security": "workspace:*",
+    "@fontsource-variable/inter": "^5", "@fontsource-variable/jetbrains-mono": "^5",
+    "@supabase/ssr": "0.12.7", "@supabase/supabase-js": "^2.121.0",
+    "lucide-react": "^1", "next": "16.5.3", "react": "19.3.1", "react-dom": "19.3.1",
+    "server-only": "0.0.1", "zod": "^4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0", "@tailwindcss/postcss": "^4.3.5", "@types/react": "^19", "@types/react-dom": "^19", "tailwindcss": "^4.3.5"
+  }
+}
