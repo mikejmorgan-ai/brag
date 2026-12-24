@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { loadProduction } from "@/features/production/data";
+import { SampleState } from "@/features/production/review-view";
+import { VoiceoverView } from "@/features/production/voiceover-view";
 import { getProject } from "@/lib/projects";
 import { getContext } from "@/lib/session";
 export const metadata: Metadata = { title: "Voiceover" };
-// OWNER: production. Replace this page; keep the route.
 export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
-  const project = await getProject(await getContext(), (await params).projectId);
-  return <><PageHeader title="Voiceover">{project.name}</PageHeader><EmptyState title="No narration yet">Approve a storyboard, then choose a voice.</EmptyState></>;
+  const ctx = await getContext(), project = await getProject(ctx, (await params).projectId);
+  return <><PageHeader title="Voiceover">Brag reads your script aloud, one scene at a time. Your own microphone is never recorded.</PageHeader>
+    {ctx.mode === "sample" ? <SampleState title="No voice in the sample workspace" /> : <VoiceoverView project={project} p={await loadProduction(ctx, project)} />}</>;
 }
