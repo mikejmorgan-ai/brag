@@ -26,12 +26,12 @@ const MAX_FILE = 500 * 1024 * 1024;
 const never = () => () => {};
 const useBrowserFact = (f: () => boolean) => useSyncExternalStore<boolean | null>(never, f, () => null);
 
-export function RecordStudio({ projectId, versionId, scenes, checkerOnline, checkerBlocked }: { projectId: string; versionId: string; scenes: RecordScene[]; checkerOnline: boolean; checkerBlocked: BlockedCode | null }) {
+export function RecordStudio({ startScene, projectId, versionId, scenes, checkerOnline, checkerBlocked }: { startScene: string | null; projectId: string; versionId: string; scenes: RecordScene[]; checkerOnline: boolean; checkerBlocked: BlockedCode | null }) {
   const router = useRouter();
   const [recorder] = useState(() => new Recorder());
   const state = useSyncExternalStore(recorder.subscribe, recorder.getState, recorder.getState);
   const supported = useBrowserFact(canRecord), floating = useBrowserFact(hasFloatingCues);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(startScene);
   const [saved, setSaved] = useState<TakeInfo[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
 

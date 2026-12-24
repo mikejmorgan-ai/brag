@@ -203,11 +203,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/jobs
       '@napi-rs/canvas':
-        specifier: latest
+        specifier: ^1.2.1
         version: 1.2.1
       tsx:
         specifier: ^4
         version: 4.23.16
+    devDependencies:
+      '@brag/demo-app':
+        specifier: workspace:*
+        version: link:../../fixtures/demo-app
+      playwright:
+        specifier: 1.63.0
+        version: 1.63.0
 
 packages:
 

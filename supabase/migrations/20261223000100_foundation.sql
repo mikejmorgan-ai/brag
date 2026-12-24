@@ -914,6 +914,10 @@ begin
   if not exists (select 1 from public.artifacts where id = r.video_artifact_id and verified_at is not null) then
     raise exception 'render_not_ready' using errcode = '22023';
   end if;
+  -- The founder must be sending what they currently stand behind.
+  if not exists (select 1 from public.storyboard_versions where id = r.storyboard_version_id and status = 'approved') then
+    raise exception 'render_not_current' using errcode = '22023';
+  end if;
   if exists (select 1 from public.funding_submissions where project_id = r.project_id and status in ('submitted', 'in_review')) then
     raise exception 'already_submitted' using errcode = '23505';
   end if;

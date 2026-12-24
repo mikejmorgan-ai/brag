@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   daily_limit_reached: "You've reached today's free limit for this step. It resets over the next 24 hours.",
   already_submitted: "This project already has a video in review. Withdraw it first to send a new one.",
   render_not_ready: "That video isn't finished yet.",
+  render_not_current: "Your script changed after this video was made. Approve the script and make a new video first.",
   consent_required: "Confirm that we may view this video.",
   too_many_active_jobs: "Too many jobs are already running. Wait for some to finish.",
 };
