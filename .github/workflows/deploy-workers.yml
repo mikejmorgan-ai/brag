@@ -1,0 +1,35 @@
+name: deploy workers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: deploy-workers
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://bbahbdyujamllaqjeatj.supabase.co' }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      BRAG_LLM_PROVIDER: ${{ vars.BRAG_LLM_PROVIDER || 'anthropic' }}
+      BRAG_LLM_MODEL: ${{ vars.BRAG_LLM_MODEL || 'claude-sonnet-5-6' }}
+      BRAG_TTS_MODEL: ${{ vars.BRAG_TTS_MODEL || 'eleven_multilingual_v2' }}
+    steps:
+      - name: Check the secrets are there
+        run: |
+          missing=""
+          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SECRET_KEY ANTHROPIC_API_KEY ELEVENLABS_API_KEY; do [ -n "${!k}" ] || missing="$missing $k"; done
+          [ -z "$missing" ] || { echo "::error::Add these repository secrets:$missing"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy
+        working-directory: deploy/cloudflare
+        run: |
+          umask 077
+          node -e 'const k=["SUPABASE_URL","SUPABASE_SECRET_KEY","ANTHROPIC_API_KEY","ELEVENLABS_API_KEY","BRAG_LLM_PROVIDER","BRAG_LLM_MODEL","BRAG_TTS_MODEL"];require("fs").writeFileSync(process.env.RUNNER_TEMP+"/secrets.json",JSON.stringify(Object.fromEntries(k.map(n=>[n,process.env[n]]))))'
+          npx --yes wrangler@4 deploy --secrets-file "$RUNNER_TEMP/secrets.json"
+          rm -f "$RUNNER_TEMP/secrets.json"
