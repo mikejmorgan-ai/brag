@@ -69,7 +69,7 @@ export async function getStages(ctx: AppContext, projectId: string) {
   ]);
   const scenes = latest.data?.scenes ?? [];
   const [runs, voices] = scenes.length ? await Promise.all([
-    db.from("scene_runs").select("scene_key,capture_hash").eq("project_id", projectId).eq("mode", "capture").eq("outcome", "passed"),
+    db.from("scene_runs").select("scene_key,capture_hash").eq("project_id", projectId).in("mode", ["guided", "capture"]).eq("outcome", "passed"),
     db.from("voiceover_segments").select("scene_key,narration_hash").eq("project_id", projectId),
   ]) : [{ data: [] }, { data: [] }];
   return {
