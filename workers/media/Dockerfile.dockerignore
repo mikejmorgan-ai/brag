@@ -1,0 +1,12 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages/contracts
+!packages/jobs
+!workers/media
+**/node_modules
+**/.env*
+**/*.test.ts
+workers/media/test

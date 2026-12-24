@@ -1,5 +1,6 @@
-import { createWorkerDb, serve, type Handlers } from "@brag/jobs";
+import { createWorkerDb, serve } from "@brag/jobs";
+import { mediaWorker } from "./index.ts";
 
-/** Register a handler only when it is implemented. Unregistered kinds show "No worker online" in the app. */
-const handlers: Handlers = {};
-await serve({ db: createWorkerDb(), handlers });
+// Recordings are checked by ./ingest. Register it here: handlers.process_recording = processRecordingHandler.
+const { handlers, unavailable } = mediaWorker();
+await serve({ db: createWorkerDb(), handlers, unavailable });
