@@ -40,8 +40,8 @@ async function newProject(page: Page, brief: object = {}) {
   await page.getByLabel("Your app's web address").fill("app.northline.com/home");
   await page.getByLabel("What should the video show?").fill("Create an invoice, send it, and see it marked as paid");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "northline.com" })).toBeVisible();
-  const url = new URL(page.url()).pathname, id = url.split("/").at(-1)!;
+  await expect(page).toHaveURL(/\/map$/);
+  const url = new URL(page.url()).pathname.replace(/\/map$/, ""), id = url.split("/").at(-1)!;
   if (Object.keys(brief).length) expect((await admin.from("project_briefs").update(brief).eq("project_id", id)).error).toBeNull();
   return { url, id };
 }
@@ -125,6 +125,9 @@ test("write, edit and approve an outline by hand, with no worker, provider or as
   await page.getByRole("group", { name: "Confirm what your recording will show" }).getByRole("checkbox").check();
   await shot(page, "by-hand");
   await page.getByRole("button", { name: "Approve version 3" }).click();
+  // Approving moves on to recording. Coming back to a finished step stays there.
+  await expect(page).toHaveURL(/\/capture/);
+  await page.goto(`${url}/storyboard`);
   await expect(page.getByText("Version 3 is approved")).toBeVisible();
   await expect(page.getByRole("link", { name: "Record your screen" })).toBeVisible();
 
@@ -151,7 +154,9 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
 
   await page.goto(`${url}/map`);
   await page.getByRole("button", { name: "Read my app" }).click();
-  await expect(page.getByRole("heading", { name: "What Brag saw" })).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/storyboard$/, { timeout: 60_000 });
+  await page.goto(`${url}/map`);
+  await expect(page.getByRole("heading", { name: "What Brag saw" })).toBeVisible();
   await expect(page.getByText(/^6 pages/)).toBeVisible();
   await expect(page.getByText("Observed", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Inferred", { exact: true }).first()).toBeVisible();
@@ -174,11 +179,14 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
 
   await run("workers/ai/src/main.ts", /worker online/, { BRAG_LLM_PROVIDER: "fixture", BRAG_LLM_MODEL: "fixture" });
   await page.reload();
+  // With a worker online, the first draft is written without a click.
+  await expect(page.getByText("Version 1, drafted by AI")).toBeVisible({ timeout: 30_000 });
+  await page.getByText("Ideas from your app").click();
   await page.getByRole("button", { name: "Suggest ideas" }).click();
   await expect(page.getByText("These ideas come from Brag's built-in fixture")).toBeVisible({ timeout: 30_000 });
   await shot(page, "ideas");
   await page.getByRole("button", { name: /^Draft the outline from A first look/ }).click();
-  await expect(page.getByText("Version 1, drafted by AI")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Version 2, drafted by AI")).toBeVisible({ timeout: 30_000 });
   await expect(scene(page, 5).getByLabel("Narration")).toHaveValue(/Try Harbor today/);
   await shot(page, "draft");
   expect(await page.content()).not.toContain("evil.example");
@@ -188,16 +196,16 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
   await scene(page, 2).getByLabel("What should change?").fill("Slow down on the list.");
   await scene(page, 2).getByRole("button", { name: "Rewrite scene 2" }).click();
   await expect(scene(page, 2).getByLabel("Narration")).toHaveValue("Fixture rewrite. Slow down on the list.", { timeout: 30_000 });
-  await expect(page.getByText("Version 2 is ready.")).toBeVisible();
+  await expect(page.getByText("Version 3 is ready.")).toBeVisible();
   await expect(scene(page, 1).getByLabel("Narration")).toHaveValue(kept);
 
   // Typing while the AI writes never loses the typed text.
   await scene(page, 3).getByText("Rewrite this scene with AI").click();
   await scene(page, 3).getByRole("button", { name: "Rewrite scene 3" }).click();
   await scene(page, 1).getByLabel("Narration").fill("My own opening line.");
-  await expect(page.getByText("Version 3 was saved while you were editing", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Version 4 was saved while you were editing", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(scene(page, 1).getByLabel("Narration")).toHaveValue("My own opening line.");
-  await page.getByRole("button", { name: "Discard mine and show version 3" }).click();
+  await page.getByRole("button", { name: "Discard mine and show version 4" }).click();
   await expect(scene(page, 1).getByLabel("Narration")).toHaveValue(kept);
 
   // A scene nothing backs is flagged until its wording changes.
@@ -205,18 +213,20 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
   await scene(page, 6).getByLabel("Title").fill("Exports");
   await scene(page, 6).getByLabel("What this scene shows").fill("Export the list");
   await page.getByLabel("Step 1 of scene 6", { exact: true }).fill("Open the export menu");
-  await save(page).click(); await expect(page.getByText("Saved as version 4")).toBeVisible();
+  await save(page).click(); await expect(page.getByText("Saved as version 5")).toBeVisible();
   await scene(page, 6).getByText("Rewrite this scene with AI").click();
   await scene(page, 6).getByRole("button", { name: "Rewrite scene 6" }).click();
   const flag = scene(page, 6).getByText("Nothing Brag saw backs this scene.");
   await expect(flag).toBeVisible({ timeout: 30_000 }); await shot(page, "flag");
   await scene(page, 6).getByLabel("Narration").fill("Take the list with you.");
   await expect(flag).toBeHidden();
-  await save(page).click(); await expect(page.getByText("Saved as version 6")).toBeVisible();
+  await save(page).click(); await expect(page.getByText("Saved as version 7")).toBeVisible();
 
   await page.getByRole("group", { name: "Confirm what your recording will show" }).getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Approve version 6" }).click();
-  await expect(page.getByText("Version 6 is approved")).toBeVisible();
+  await page.getByRole("button", { name: "Approve version 7" }).click();
+  await expect(page).toHaveURL(/\/capture/);
+  await page.goto(`${url}/storyboard`);
+  await expect(page.getByText("Version 7 is approved")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 }); await fits(page); await shot(page, "draft-phone");
   expect(errors).toEqual([]);
 });

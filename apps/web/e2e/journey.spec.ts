@@ -51,8 +51,8 @@ test("from a web address to a finished video", async ({ page }) => {
   await page.getByLabel("Your app's web address").fill("app.harbor.com");
   await page.getByLabel("What should the video show?").fill("Add a contact and see it in the list");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "harbor.com" })).toBeVisible();
-  const url = new URL(page.url()).pathname, id = url.split("/").at(-1)!;
+  await expect(page).toHaveURL(/\/map$/);
+  const url = new URL(page.url()).pathname.replace(/\/map$/, ""), id = url.split("/").at(-1)!;
   // The form rightly refuses private addresses, so the fixture's address is set here.
   expect((await admin.from("project_briefs").update({ application_url: `${APP}/`, authorized_origins: [APP], call_to_action: "Try Harbor today" }).eq("project_id", id)).error).toBeNull();
   const step = (name: string, state: "done" | "next") => expect(page.getByRole("list", { name: "Production steps" }).getByRole("link", { name: new RegExp(`${name} ?, ${state}`) })).toBeVisible();
@@ -61,16 +61,14 @@ test("from a web address to a finished video", async ({ page }) => {
     await page.goto(url); await step("Look at your app", "next");
     await page.goto(`${url}/map`);
     await page.getByRole("button", { name: "Read my app" }).click();
-    await expect(page.getByRole("heading", { name: "What Brag saw" })).toBeVisible({ timeout: 60_000 });
+    // A finished read moves on to the script by itself.
+    await expect(page).toHaveURL(/\/storyboard$/, { timeout: 60_000 });
   });
-  await test.step("an idea becomes an approved script", async () => {
-    await page.goto(`${url}/storyboard`);
-    await page.getByRole("button", { name: "Suggest ideas" }).click();
-    await page.getByRole("button", { name: /^Draft the outline from A first look/ }).click({ timeout: 30_000 });
+  await test.step("a script is already drafted, and gets approved", async () => {
     await expect(page.getByText("Version 1, drafted by AI")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("group", { name: "Confirm what your recording will show" }).getByRole("checkbox").check();
     await page.getByRole("button", { name: "Approve version 1" }).click();
-    await expect(page.getByText("Version 1 is approved")).toBeVisible();
+    await expect(page).toHaveURL(/\/capture/);
     await page.goto(url); await step("Approve your script", "done"); await step("Record your screen", "next");
   });
   await test.step("a take for every scene, as long as Brag suggests", async () => {
@@ -82,9 +80,11 @@ test("from a web address to a finished video", async ({ page }) => {
       execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-stream_loop", "-1", "-i", clips[i]!, "-t", String(seconds), "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip]);
       await page.locator("input[type=file]").setInputFiles(clip);
       await page.getByRole("button", { name: "Use this take" }).click();
-      await expect(page.getByRole("heading", { name: "Current take" })).toBeVisible({ timeout: 60_000 });
+      if (i < 4) await expect(page.getByRole("heading", { name: "Current take" })).toBeVisible({ timeout: 60_000 });
+      else await expect(page).toHaveURL(/\/voiceover$/, { timeout: 60_000 });
       if (i === 0) await shot(page, "capture");
-      await page.getByRole("link", { name: i < 4 ? /^Next: / : "Add the voice" }).click();
+      // Scenes use Next, and the last one moves on to the voice by itself.
+      if (i < 4) await page.getByRole("link", { name: /^Next: / }).click();
     }
     await page.goto(url); await step("Record your screen", "done"); await step("Add the voice", "next");
   });
@@ -93,7 +93,9 @@ test("from a web address to a finished video", async ({ page }) => {
     await page.getByRole("button", { name: "Load voices" }).click();
     await page.getByRole("button", { name: "Use this voice" }).click({ timeout: 60_000 });
     await page.getByRole("button", { name: "Generate 5 scenes" }).click();
-    await expect(page.getByText("5 of 5 narrated")).toBeVisible({ timeout: 120_000 });
+    await expect(page).toHaveURL(/\/review$/, { timeout: 120_000 });
+    await page.goto(`${url}/voiceover`);
+    await expect(page.getByText("5 of 5 narrated")).toBeVisible();
     await shot(page, "voiceover");
     await page.goto(url); await step("Add the voice", "done"); await step("Finish the video", "next");
   });

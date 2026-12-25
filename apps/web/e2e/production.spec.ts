@@ -31,8 +31,8 @@ test("voice, render, review, download, funding review and staleness", async ({ p
   await page.getByLabel("Your app's web address").fill("app.northline.com");
   await page.getByLabel("What should the video show?").fill("Add a contact and see it in the pipeline");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "northline.com" })).toBeVisible();
-  const url = page.url(), id = url.split("/").pop()!, voiceover = `${url}/voiceover`, review = `${url}/review`;
+  await expect(page).toHaveURL(/\/map$/);
+  const url = page.url().replace(/\/map$/, ""), id = url.split("/").pop()!, voiceover = `${url}/voiceover`, review = `${url}/review`;
 
   await test.step("nothing to work with yet", async () => {
     await page.goto(voiceover); await expect(page.getByRole("heading", { name: "Write your script first" })).toBeVisible();
@@ -58,7 +58,10 @@ test("voice, render, review, download, funding review and staleness", async ({ p
   });
   await test.step("generate every scene", async () => {
     await page.getByRole("button", { name: /^Generate \d+ scenes$/ }).click();
-    await expect(page.getByText(/^(\d+) of \1 narrated$/)).toBeVisible({ timeout: 120_000 });
+    // The last narration moves on to the video by itself. Coming back stays put.
+    await expect(page).toHaveURL(/\/review$/, { timeout: 120_000 });
+    await page.goto(voiceover);
+    await expect(page.getByText(/^(\d+) of \1 narrated$/)).toBeVisible();
     await expect(page.getByText("Spoken as:").first()).toContainText("Pree ya Nand");
     await expect(page.getByText(/characters, cost not known/).first()).toBeVisible();
     await page.reload(); await expect(page.getByLabel(/^Narration for/).first()).toBeVisible();

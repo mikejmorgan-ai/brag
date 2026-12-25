@@ -72,6 +72,15 @@ describe("plan_concepts", () => {
 });
 
 describe("draft_storyboard", () => {
+  it("drafts from the brief alone, with no concept and nothing read", async () => {
+    await t.db.from("project_briefs").update({ audience: "High school students", primary_workflow: "Add a contact" }).eq("project_id", t.projectId);
+    const s = scripted((r: unknown) => fixtureProvider(TEST).generate(r as never));
+    const { job, flags } = await run("draft_storyboard", { conceptId: null, parentVersionId: null }, s.provider);
+    expect(job).toMatchObject({ status: "completed" });
+    expect(s.asked[0]!.input).toContain("High school students"); expect(s.asked[0]!.input).not.toContain("<chosen_concept>"); expect(s.asked[0]!.system).toContain("Vocabulary:");
+    expect((await versions())[0]).toMatchObject({ origin: "ai", concept_id: null, version: 1 });
+    expect(flags.map((f) => f.message).join(" ")).toContain("from your description only");
+  });
   it("saves a guided outline for the chosen concept", async () => {
     await assess(); const c = await conceptId(), { job, flags } = await run("draft_storyboard", { conceptId: c, parentVersionId: null });
     expect(job).toMatchObject({ status: "completed" });

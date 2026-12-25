@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, Check, Circle, Loader, X } from "lucide-react";
 import type { BlockedCode } from "@brag/contracts";
+import { AutoAdvance } from "@/components/auto-advance";
 import { JobPanel } from "@/components/job-panel";
 import { StartJobButton } from "@/components/start-job-button";
 import { Blocked, buttonClass, Notice } from "@/components/ui";
@@ -28,6 +29,8 @@ export function CaptureStudio({ studio, projectId, selected }: { studio: Extract
   const takes = <Takes key={`takes-${scene.sceneKey}`} takes={scene.takes} framing={scene.framing} canEdit={canEdit} />;
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      {/* Between scenes the founder presses Next, so a take can be trimmed first. A take with a blank stretch needs a look. */}
+      <AutoAdvance key={versionId} done={done === scenes.length && !scenes.some((s) => s.takes.some((t) => t.current && t.blankSpans.length))} to={`/projects/${projectId}/voiceover`} />
       <nav aria-label="Scenes" className="lg:sticky lg:top-6">
         <p className="mb-3 text-sm text-muted">{done} of {scenes.length} recorded</p>
         <ol className="panel divide-y divide-line overflow-hidden">

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AutoAdvance } from "@/components/auto-advance";
 import { buttonClass, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { AutoDraft } from "@/features/planning/auto-draft";
 import { Concepts } from "@/features/planning/concepts";
 import { loadPlan } from "@/features/planning/data";
 import { History, OldVersion } from "@/features/planning/history";
@@ -19,6 +21,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const plan = await loadPlan(ctx, project.id, typeof asked === "string" ? asked : undefined);
   const { brief } = project, { job, latest, viewing } = plan, sample = ctx.mode === "sample";
   const busy = job?.status === "queued" || job?.status === "running";
+  // Step 1 gave enough to write from, so the draft starts by itself. Without a worker it would only sit in the queue.
+  const draftNow = !sample && !latest && !job && plan.ai.draft_storyboard.online && !!(brief.primaryWorkflow || brief.vision || brief.sourceBrief || plan.hasEvidence);
   const header = <PageHeader title="Outline & Script">{project.name}</PageHeader>;
   if (!brief.applicationUrl) return <>{header}<EmptyState title="Add your app's address first" action={<Link href={`/projects/${project.id}`} className={buttonClass()}>Edit project</Link>}>Every scene starts on a page of your app.</EmptyState></>;
   if (viewing && latest) return <>{header}<OldVersion projectId={project.id} version={viewing} latest={latest} /><History projectId={project.id} versions={plan.versions} viewing={viewing.id} /></>;
@@ -28,9 +32,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ideas = <Concepts projectId={project.id} concepts={plan.concepts} hasEvidence={plan.hasEvidence} latest={latest && { id: latest.id, version: latest.version }} busy={busy} planner={plan.ai.plan_concepts} />;
   return (
     <>
+      <AutoAdvance key={project.id} done={latest?.status === "approved"} to={`/projects/${project.id}/capture`} />
       {header}
       <div className="space-y-8">
         {asked && !viewing && asked !== latest?.id && <Notice tone="info" title="That version isn't in this project">Showing the newest one instead.</Notice>}
+        {draftNow && <AutoDraft projectId={project.id} />}
         {job && <JobPanel key={job.id} active={busy} jobId={job.id} title={JOB_TITLE[job.kind] ?? "Writing"} workerOnline={plan.ai[job.kind as keyof typeof plan.ai]?.online ?? false} />}
         {!sample && (latest
           ? <details className="panel p-5"><summary className="font-semibold">Ideas from your app</summary><div className="mt-5 space-y-5"><WorkerNote worker={plan.ai.plan_concepts} />{ideas}</div></details>

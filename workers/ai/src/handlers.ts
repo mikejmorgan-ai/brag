@@ -67,10 +67,10 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       const { conceptId, parentVersionId } = ctx.payload, provider = getProvider();
       const done = await checkParent(ctx, parentVersionId);
       if (done) return { storyboardVersionId: done };
-      const [plan, concept] = await Promise.all([loadContext(ctx.db, ctx.job, "evidence"), loadConcept(ctx.db, ctx.job, conceptId)]);
+      const [plan, concept] = await Promise.all([loadContext(ctx.db, ctx.job, conceptId ? "evidence" : "anything"), conceptId ? loadConcept(ctx.db, ctx.job, conceptId) : null]);
       if (!plan.origins.includes(new URL(plan.brief.applicationUrl || "invalid:").origin)) throw new BlockedError("origin_not_authorized");
       const draft = await generateChecked(provider, ctx, { schema: outlineDraft, schemaName: "outline", system: OUTLINE_RULES, input: outlineInput(plan, concept), check: (d) => checkOutline(d, plan) });
-      const settled = settleOutline(draft, plan, conceptId, plan.brief.callToAction || concept.cta);
+      const settled = settleOutline(draft, plan, conceptId, plan.brief.callToAction || concept?.cta || "");
       if ("missing" in settled) throw unusable();
       return save(ctx, parentVersionId, settled.board, settled.flags);
     },
