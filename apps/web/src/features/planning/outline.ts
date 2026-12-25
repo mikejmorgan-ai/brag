@@ -1,4 +1,5 @@
 import { estimateNarrationSeconds, sceneSpec, storyboard, type ProjectBrief, type SceneSpec, type Storyboard } from "@brag/contracts";
+import { ctaWording } from "@brag/contracts/rules";
 
 /** Time to speak the line plus a beat to see the result. Real timing comes from the recorded voice. */
 export const sceneSeconds = (narration: string) => Math.min(90, Math.max(3, Math.round((estimateNarrationSeconds(narration) + 1) * 10) / 10));
@@ -13,7 +14,7 @@ export function newScene(url: string, over: Partial<SceneSpec> = {}): SceneSpec 
 export const copyScene = (s: SceneSpec): SceneSpec => ({ ...structuredClone(s), sceneKey: crypto.randomUUID(), title: `${s.title} (copy)`.slice(0, 160) });
 
 /** Uses only the founder's own words. Goals explain what to write, and narration starts empty so nothing made up gets spoken. */
-export function starterOutline(name: string, brief: Pick<ProjectBrief, "applicationUrl" | "primaryWorkflow" | "callToAction">): Storyboard {
+export function starterOutline(name: string, brief: Pick<ProjectBrief, "applicationUrl" | "primaryWorkflow" | "callToAction" | "ctaKind">): Storyboard {
   const url = brief.applicationUrl;
   const steps = brief.primaryWorkflow.split(/[,;\n→]|\.\s|\bthen\b/i).map((x) => x.trim().replace(/^and\s+/i, "").replace(/\.$/, "")).filter(Boolean).slice(0, 12).map((x) => (x[0]!.toUpperCase() + x.slice(1)).slice(0, 200));
   return { title: `${name} walkthrough`.slice(0, 160), conceptId: null, scenes: [
@@ -21,7 +22,7 @@ export function starterOutline(name: string, brief: Pick<ProjectBrief, "applicat
     newScene(url, { title: "Where it starts", goal: "Show the page where the task begins and say what viewers are looking at.", steps: ["Go to the page where the task starts"] }),
     newScene(url, { title: "Do the task", goal: "Do the task one step at a time. Say what each step is for.", steps: steps.length ? steps : ["Do the first step"] }),
     newScene(url, { title: "The result", goal: "Rest on the finished result and say what changed for the viewer.", steps: ["Rest on the finished result"], claimsOutcome: true }),
-    newScene(url, { title: "What to do next", goal: "Tell viewers the one thing to do next.", steps: ["Return to the first page and rest there"], narration: brief.callToAction }),
+    newScene(url, { title: "What to do next", goal: "Tell viewers the one thing to do next.", steps: ["Return to the first page and rest there"], narration: ctaWording(brief) }),
   ].map((s) => ({ ...s, estimatedSeconds: sceneSeconds(s.narration) })) };
 }
 

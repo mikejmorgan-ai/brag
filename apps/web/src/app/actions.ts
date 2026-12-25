@@ -78,7 +78,7 @@ const projectForm = z.object({
   brandKitId: z.union([z.literal(""), z.uuid()]).default("").transform((v) => v || null),
   applicationUrl: z.string().trim().default(""), audience: z.string().default(""), objective: z.string().default(""), primaryWorkflow: z.string().default(""),
   featuresEmphasize: lines, featuresExclude: lines, durationSeconds: z.coerce.number(), aspectRatio: z.string().default("16:9"), tone: z.string(),
-  voiceId: z.string().default(""), callToAction: z.string().default(""), authorizedOrigins: lines, allowedMutations: json, pronunciations: json,
+  voiceId: z.string().default(""), callToAction: z.string().default(""), ctaKind: z.string().default(""), ctaUrl: z.string().trim().default(""), authorizedOrigins: lines, allowedMutations: json, pronunciations: json,
   vision: z.string().default(""), surpriseMe: z.string().default("").transform(Boolean), sourceBrief: z.string().default(""),
 });
 
@@ -96,6 +96,7 @@ export async function saveProject(id: string | null, _: unknown, form: FormData)
     catch (e) { return invalid(new z.ZodError([{ code: "custom", path: ["applicationUrl"], message: e instanceof DestinationError ? e.message : "Enter a valid address.", input: undefined }])); }
     if (rest.authorizedOrigins.length === 0) rest.authorizedOrigins = [new URL(rest.applicationUrl).origin];
   }
+  if (rest.ctaUrl && !/^[a-z][a-z0-9+.-]*:/i.test(rest.ctaUrl)) rest.ctaUrl = `https://${rest.ctaUrl}`;
   name ||= new URL(rest.applicationUrl).hostname.replace(/^(www|app)\./, "");
   const origins: string[] = [];
   for (const o of rest.authorizedOrigins) {

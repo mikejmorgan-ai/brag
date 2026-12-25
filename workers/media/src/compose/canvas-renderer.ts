@@ -9,7 +9,7 @@ import { FPS, framesToMs, sourceAt } from "@brag/contracts/rules";
 import { mixSound } from "./audio.ts";
 import { buildCues } from "./captions.ts";
 import { cameraAt, highlightAt, planShots } from "./camera.ts";
-import { clipToWindow, drawEnding, drawGround, drawHighlight, drawOpening, drawPlaced, drawPointer, placeCaptions, placeLabels, windowArt, type LogoArt } from "./draw.ts";
+import { clipToWindow, drawEnding, drawGround, drawHighlight, drawOpening, drawPlaced, drawPointer, placeCaptions, placeCta, placeLabels, windowArt, type LogoArt } from "./draw.ts";
 import { assertDrawable, loadFonts } from "./text.ts";
 import { contrast, readableOn, themeFor } from "./theme.ts";
 import { CONTENT, HEIGHT, WIDTH, type Brand, type Composition, type Cue, type PlacedBox, type PosterCandidate, type Renderer, type RenderReport } from "./types.ts";
@@ -26,7 +26,7 @@ export class CanvasRenderer implements Renderer {
   async render(c: Composition, { signal, onScene }: Parameters<Renderer["render"]>[1]): Promise<RenderReport> {
     const began = Date.now();
     loadFonts();
-    for (const [where, text] of [["The opening", c.text.opening], ["The ending", `${c.text.closing} ${c.text.callToAction}`],
+    for (const [where, text] of [["The opening", c.text.opening], ["The ending", `${c.text.closing} ${c.text.callToAction} ${c.text.link}`],
       ...c.scenes.map((s) => [`Scene "${s.title}"`, [...s.labels, ...(s.words ?? []).map((w) => w.text)].join(" ")])] as [string, string][]) assertDrawable(where, text);
     const theme = themeFor(c.brand), logo = await loadLogo(c.brand, signal);
     const sceneStarts: number[] = [];
@@ -68,7 +68,8 @@ export class CanvasRenderer implements Renderer {
         const placed = own.map((q) => ({ ...q, startMs: q.startMs + atMs, endMs: q.endMs + atMs }));
         cues.push(...placed);
         const captions = placeCaptions(i, placed, shots, at), labels = placeLabels(i, s, shots, at, captions);
-        boxes.push(...captions.map((p) => p.box), ...labels.map((p) => p.box));
+        const ask = placeCta(i, s, c.text, shots, at, [...captions, ...labels]);
+        boxes.push(...[...captions, ...labels, ...ask].map((p) => p.box));
         const reader = decode(s, signal), wanted = Math.floor((s.footageMs / 1000) * FPS);
         let got = 0, needed = 0;
         try {
@@ -96,7 +97,7 @@ export class CanvasRenderer implements Renderer {
             const mark = highlightAt(shots, f);
             clipToWindow(ctx, () => { if (mark) drawHighlight(ctx, mark.region, view, mark.alpha, theme); drawPointer(ctx, s.events, s.trimStartMs + sourceMs, view); });
             ctx.restore();
-            for (const p of [...labels, ...captions]) if (at + f >= p.box.fromFrame && at + f < p.box.toFrame) drawPlaced(ctx, p, at + f, theme);
+            for (const p of [...labels, ...captions, ...ask]) if (at + f >= p.box.fromFrame && at + f < p.box.toFrame) drawPlaced(ctx, p, at + f, theme);
             blend(f);
             await push();
           }

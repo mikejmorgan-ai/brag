@@ -79,7 +79,8 @@ export function drawEnding(ctx: SKRSContext2D, f: number, t: Theme, text: VideoT
   drawGround(ctx, start + f, t);
   const title = fit(text.closing, { weight: "Bold", sizes: [96, 84, 72, 62], maxWidth: TEXT_WIDTH, maxLines: 3, leading: 1.14 });
   const cta = text.callToAction && fit(text.callToAction, { weight: "Bold", sizes: [48, 42, 36, 32], maxWidth: 1200, maxLines: 2 });
-  const site = text.site && fit(text.site, { weight: "Medium", sizes: [38, 32, 26], maxWidth: TEXT_WIDTH, maxLines: 1 });
+  const address = text.link || text.site;
+  const site = address && fit(address, { weight: "Medium", sizes: [38, 32, 26], maxWidth: TEXT_WIDTH, maxLines: 1 });
   const s = logo && logoSize(logo, 340, 100);
   const pill = cta ? cta.height + 56 : 0;
   const height = (s ? s.h + 60 : 0) + title.height + (cta ? 56 + pill : 0) + (site ? 40 + site.height : 0);
@@ -145,12 +146,41 @@ export function placeLabels(scene: number, s: CompositionScene, shots: Shot[], s
     return { block, box: { ...box, rect: best.rect, coversFocus: best.focus > 0, hadChoice: options.some((o) => o.focus === 0) } };
   });
 }
+/** How long the early call to action stays up, at the end of its scene. */
+const CTA_MS = 3500;
+/** A tag in the corner of the window that covers the least, so the viewer can act as soon as they've seen the result. */
+export function placeCta(scene: number, s: CompositionScene, text: VideoText, shots: Shot[], sceneStart: number, taken: PlacedText[]): PlacedText[] {
+  if (!s.cta || !text.callToAction) return [];
+  const address = text.link || text.site;
+  const ask = fit(text.callToAction, { weight: "Bold", sizes: [30, 26, 22], maxWidth: 640, maxLines: 3, leading: 1.3 });
+  const where = address ? fit(address, { weight: "Bold", sizes: [ask.px], maxWidth: 640, maxLines: 1, leading: 1.3 }) : null;
+  const block: Block = where ? { ...ask, lines: [...ask.lines, ...where.lines], width: Math.max(ask.width, where.width), height: ask.height + where.height } : ask;
+  const from = Math.max(6, s.frames - Math.round((CTA_MS / 1000) * FPS)), to = s.frames;
+  const width = block.width + PAD.x * 2, height = block.height + PAD.y * 2, busy = focusRects(shots, from, to);
+  const left = CONTENT.x + INSET, right = CONTENT.x + CONTENT.width - INSET - width, high = CONTENT.y + INSET, low = CONTENT.y + CONTENT.height - INSET - height;
+  const now = taken.filter((p) => p.box.fromFrame < sceneStart + to && sceneStart + from < p.box.toFrame);
+  const options = ([[right, low], [left, low], [right, high], [left, high]] as const).map(([x, y]) => {
+    const rect = { x, y, width, height };
+    return { rect, focus: busy.reduce((n, r) => Math.max(n, overlaps(r, rect)), 0), hits: now.reduce((n, p) => n + overlaps(p.box.rect, rect), 0) };
+  });
+  // Never on top of other text; among the free corners, the one covering the least of the focus area.
+  const free = options.filter((o) => o.hits === 0);
+  if (!free.length || from >= to) return [];
+  const best = free.reduce((a, b) => (b.focus < a.focus ? b : a));
+  return [{ block, box: { what: "cta", scene, text: text.callToAction, fromFrame: sceneStart + from, toFrame: sceneStart + to, rect: best.rect, coversFocus: best.focus > 0, hadChoice: free.some((o) => o.focus === 0) } }];
+}
 export function drawPlaced(ctx: SKRSContext2D, p: PlacedText, f: number, t: Theme) {
   const { rect: r } = p.box, under = p.box.what === "caption" || r.y >= LANE.y - 40;
   const t0 = out((f - p.box.fromFrame + 1) / 6), a = Math.min(t0, clamp01((p.box.toFrame - f) / 4));
   if (a <= 0) return;
   ctx.save();
-  if (!under) {
+  if (p.box.what === "cta") {
+    ctx.globalAlpha = a; ctx.translate(0, (1 - t0) * 14);
+    ctx.shadowColor = "rgba(0,0,0,0.3)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = t.accent; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.width, r.height, 18); ctx.fill();
+    ctx.shadowColor = "transparent";
+    drawBlock(ctx, p.block, r.x + PAD.x, r.y + PAD.y, t.onAccent);
+  } else if (!under) {
     ctx.globalAlpha = a; ctx.translate(0, (1 - t0) * 14);
     ctx.shadowColor = "rgba(0,0,0,0.28)"; ctx.shadowBlur = 22; ctx.shadowOffsetY = 6;
     ctx.fillStyle = t.background; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.width, r.height, Math.min(r.height / 2, 24)); ctx.fill();

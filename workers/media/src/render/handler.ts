@@ -8,7 +8,7 @@ import { CanvasRenderer } from "../compose/canvas-renderer.ts";
 import type { Composition, Renderer } from "../compose/types.ts";
 import { hasMediaTools } from "../media/run.ts";
 import { probe } from "../media/probe.ts";
-import { cardFrames, framesToMs, TEMPLATE } from "@brag/contracts/rules";
+import { cardFrames, framesToMs, TEMPLATE, ctaSceneIndex } from "@brag/contracts/rules";
 import { loadInputs, type RenderInputs } from "./inputs.ts";
 import { checkRender } from "./qa.ts";
 
@@ -90,6 +90,7 @@ async function gather(ctx: JobContext<"render_video">, inputs: RenderInputs, dir
     return { file, p: await probe(file, signal) };
   };
   const scenes: Composition["scenes"] = [];
+  const asks = ctaSceneIndex(inputs.scenes.map((s) => s.spec));
   for (const [i, s] of inputs.scenes.entries()) {
     const v = await fetchTo(s.run.videoId, `scene-${i}`);
     if (v.p.video?.codec !== "h264" || v.p.video.width !== 1920 || v.p.video.height !== 1080 || v.p.durationMs + 150 < s.framing.trimStartMs + s.trimmedMs)
@@ -97,7 +98,7 @@ async function gather(ctx: JobContext<"render_video">, inputs: RenderInputs, dir
     const a = s.voice && await fetchTo(s.voice.artifactId, `voice-${i}`);
     if (a && (!a.p.audio || Math.abs(a.p.durationMs - s.voice!.durationMs) > 150)) throw new JobError("narration_invalid", `Scene ${s.position + 1}, "${s.spec.title}": its narration file doesn't match its record. Generate it again.`);
     scenes.push({ title: s.spec.title, file: v.file, trimStartMs: s.framing.trimStartMs, footageMs: s.trimmedMs, pace: s.fit.pace, footageFrames: s.fit.footageFrames, holdFrames: s.fit.holdFrames, frames: s.fit.frames,
-      focus: s.framing.focus, maxZoom: s.spec.camera.maxZoom, labels: s.spec.onScreenText, events: s.run.events,
+      focus: s.framing.focus, maxZoom: s.spec.camera.maxZoom, labels: s.spec.onScreenText, cta: i === asks, events: s.run.events,
       narration: a ? { file: a.file, atMs: s.fit.narrationAtMs, durationMs: s.voice!.durationMs } : null, words: s.voice?.words?.length ? s.voice.words : null });
   }
   let logoPath: string | null = null;

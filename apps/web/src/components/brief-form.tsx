@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { DURATION_LIMITS, TONES, type ProjectBrief } from "@brag/contracts";
+import { CTA_KINDS, DURATION_LIMITS, TONES, type CtaKind, type ProjectBrief } from "@brag/contracts";
 import { saveProject } from "@/app/actions";
 import { Vision } from "@/features/brief/vision";
 import { SiteBrand } from "@/features/brands/site-brand";
@@ -8,6 +8,7 @@ import type { BrandView } from "@/lib/projects";
 import { ActionForm } from "./action-form";
 import { Button, Field, describedBy } from "./ui";
 
+const CTA_LABEL: Record<CtaKind, string> = { "": "Nothing set", demo: "Schedule a demo", register: "Register", free: "Sign up for a free account", paid: "Start a paid account", contact: "Contact us" };
 const TONE_LABEL: Record<(typeof TONES)[number], string> = { clear: "Clear and calm", confident: "Confident", friendly: "Friendly", technical: "Technical" };
 export interface Draft { name: string; brief: Partial<ProjectBrief>; newBrandKit: string | null }
 export function BriefForm({ project, brandKits, draft, brand }: { project: { id: string; name: string; brandKitId: string | null; brief: ProjectBrief } | null; brandKits: BrandView[]; draft?: Draft; brand?: BrandView }) {
@@ -28,11 +29,14 @@ export function BriefForm({ project, brandKits, draft, brand }: { project: { id:
               {!project && <SiteBrand brandKits={brandKits} />}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}
               {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms", hint: "Brag writes in words they'd use. Say if they're experts or new to this." })}
+              <Field id="ctaKind" label="What should viewers do next?" hint="Brag asks after the result, and again at the end." error={e.ctaKind}><select id="ctaKind" name="ctaKind" defaultValue={b?.ctaKind ?? ""} className="field" aria-describedby={describedBy("ctaKind", true, e.ctaKind)}>{CTA_KINDS.map((k) => <option key={k} value={k}>{CTA_LABEL[k]}</option>)}</select></Field>
+              {text("callToAction", "Your own wording (optional)", b?.callToAction ?? "", { placeholder: "Book a 20-minute demo" })}
+              {text("ctaUrl", "Link for it (optional)", b?.ctaUrl ?? "", { placeholder: "example.com/demo", hint: "Shown on screen. Uses your app's address if left blank." })}
               <Vision vision={b?.vision ?? ""} surpriseMe={b?.surpriseMe ?? false} error={e.vision} />
               <input type="hidden" name="sourceBrief" value={b?.sourceBrief ?? ""} />
               {draft?.newBrandKit && <label className="flex items-start gap-3"><input type="checkbox" name="createBrandKit" value="on" defaultChecked className="mt-1.5" /><span>Also create the brand <b>{draft.newBrandKit}</b> from your AI&apos;s answer<span className="block text-sm text-muted">Used if no other brand is picked under More options.</span></span></label>}
             </div>
-            <details className="mt-8 border-t border-line pt-6" open={!!draft || Object.keys(e).some((k) => !["applicationUrl", "primaryWorkflow", "audience", "vision"].includes(k))}>
+            <details className="mt-8 border-t border-line pt-6" open={!!draft || Object.keys(e).some((k) => !["applicationUrl", "primaryWorkflow", "audience", "vision", "ctaKind", "callToAction", "ctaUrl"].includes(k))}>
             <summary className="text-lg font-semibold">More options</summary>
             <div className="mt-6">
             <fieldset className={group}><legend className="contents"><span className="text-lg font-semibold">The story</span></legend>
@@ -41,7 +45,6 @@ export function BriefForm({ project, brandKits, draft, brand }: { project: { id:
                 {text("objective", "What should viewers understand or do?", b?.objective ?? "", { area: true })}
                 {text("featuresEmphasize", "Features to emphasize", b?.featuresEmphasize?.join("\n") ?? "", { area: true, hint: "One per line" })}
                 {text("featuresExclude", "Features or pages to leave out", b?.featuresExclude?.join("\n") ?? "", { area: true, hint: "One per line" })}
-                {text("callToAction", "Call to action", b?.callToAction ?? "", { placeholder: "Start your free trial" })}
               </div></fieldset>
             <fieldset className={group}><legend className="contents"><span className="text-lg font-semibold">The video</span></legend>
               <div className="grid gap-5 sm:grid-cols-2">
