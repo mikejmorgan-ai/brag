@@ -2,6 +2,7 @@
  * How the video is told: its format, the two people in a conversational demo, the customer story, and which
  * parts to show. No Node APIs: the browser bundle uses this file.
  */
+import { APPROVED_VOICES, isApprovedVoice } from "./providers.ts";
 import { z } from "zod";
 
 /** What kind of video this is. Asked when a video is started, and kept apart from how it is told. */
@@ -68,9 +69,9 @@ export const videoPlan = z.object({
   frustration: line(300),
   experience: z.enum(EXPERIENCE).default("familiar"),
   questions: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
-  /** Empty means Brag picks a voice unlike the presenter's. */
   /** A presenter voice chosen for one scene, by scene key. A scene without one uses the video's voice. */
   sceneVoices: z.record(z.string().max(80), z.string().max(120)).default({}),
+  /** Empty means Brag picks a voice unlike the presenter's. */
   customerVoiceId: line(120),
   story: story.prefault({}),
   scenes: choices.prefault({}),
@@ -82,15 +83,9 @@ export const DEFAULT_NAMES = { presenter: "Nora", customer: "Sam" } as const;
 
 // Voices --------------------------------------------------------------------------------------
 
-/** The narrators the owner picked, offered first. The first is the default. */
-export const FEATURED_VOICES = [
-  { id: "6F5Zhi321D3Oq7v1oNT4", name: "Hank, deep and engaging narrator" },
-  { id: "UgBBYS2sOqTuMpoF3BR0", name: "Mark" },
-  { id: "kdmDKE6EkgrWrrykO9Qt", name: "Alexandra" },
-] as const;
 export function customerVoice(chosen: string, presenterVoiceId: string): string {
-  if (chosen && chosen !== presenterVoiceId) return chosen;
-  return presenterVoiceId === FEATURED_VOICES[2].id ? FEATURED_VOICES[1].id : FEATURED_VOICES[2].id;
+  if (isApprovedVoice(chosen) && chosen !== presenterVoiceId) return chosen;
+  return presenterVoiceId === APPROVED_VOICES[2].id ? APPROVED_VOICES[1].id : APPROVED_VOICES[2].id;
 }
 
 // Dialogue ------------------------------------------------------------------------------------

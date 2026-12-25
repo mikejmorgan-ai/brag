@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { projectBrief, renderManifest, renderQa, sceneFraming, type JobKind, type JobStatus, type RenderManifest, type RenderQa } from "@brag/contracts";
+import { isApprovedVoice, projectBrief, renderManifest, renderQa, sceneFraming, type JobKind, type JobStatus, type RenderManifest, type RenderQa } from "@brag/contracts";
 import { getWorkers, type ProjectView } from "@/lib/projects";
 import type { LiveContext } from "@/lib/session";
 import { parseVtt, renderChanges, sceneStates, type Cue, type RunRow, type SegmentRow } from "./state";
@@ -27,7 +27,9 @@ export async function loadCatalog(ctx: LiveContext): Promise<Catalog | null> {
   if (!newest) return null;
   const previews: Catalog["previews"] = {};
   for (const p of all) if (p.provider === newest.provider) previews[p.voiceId] ??= { artifactId: p.id, characters: p.characters, costUsd: p.estimatedCostUsd };
-  return { provider: newest.provider, loadedAt: newest.at, voices: newest.voices, previews };
+  // Lists saved before voices were limited can still hold others; they are never offered.
+  const voices = newest.provider === "elevenlabs" ? newest.voices.filter((v) => isApprovedVoice(v.id)) : newest.voices;
+  return voices.length ? { provider: newest.provider, loadedAt: newest.at, voices, previews } : null;
 }
 
 export interface RenderView {

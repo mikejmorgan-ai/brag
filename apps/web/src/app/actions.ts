@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { DestinationError, parseApplicationUrl } from "@brag/security";
-import { readVideoPlan, brandKit, fundingSubmission, jobPayloads, projectBrief, type JobKind } from "@brag/contracts";
+import { brandKit, fundingSubmission, jobPayloads, projectBrief, readVideoPlan, type JobKind } from "@brag/contracts";
+import { approvedSiteBrand } from "@/features/brands/approve";
 import { importedOutline } from "@/features/brief/outline";
 import { parseBrief, type ImportedBrand } from "@/features/brief/parse";
 import { supabaseConfig } from "@/lib/config";
@@ -117,7 +118,9 @@ export async function saveProject(id: string | null, _: unknown, form: FormData)
   }
   const newId = randomUUID();
   const imported = brief.data.sourceBrief ? parseBrief(brief.data.sourceBrief) : null;
-  const kitId = brandKitId ?? (imported?.brand && form.get("createBrandKit") ? await importBrandKit(ctx, imported.brand) : null);
+  // A brand the person picked wins; then the one they approved from the website; then the pasted answer's.
+  const approved = await approvedSiteBrand(ctx, form);
+  const kitId = brandKitId ?? approved ?? (imported?.brand && form.get("createBrandKit") ? await importBrandKit(ctx, imported.brand) : null);
   const p = await ctx.db.from("projects").insert({ id: newId, workspace_id: ctx.workspaceId, name, brand_kit_id: kitId });
   if (p.error) return dbError(p.error);
   const b = await ctx.db.from("project_briefs").insert({ project_id: newId, workspace_id: ctx.workspaceId, ...fromBrief(brief.data), video_plan: readVideoPlan({ videoType: form.get("videoType") ?? undefined }) });

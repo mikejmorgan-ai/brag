@@ -21,7 +21,7 @@ export function VoicePicker({ projectId, saved, catalog, narrated, busy }: { pro
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <div>
-        <Field id="voice" label="Voice" hint={saved && !known ? "The voice saved for this project isn't in the list any more. Choose another." : `${catalog.voices.length} voices from your provider account`}>
+        <Field id="voice" label="Voice" hint={saved && !known ? "The voice saved for this project isn't in the list any more. Choose another." : `${catalog.voices.length} voices to choose from`}>
           <select id="voice" className="field" value={voice} aria-describedby="voice-hint" onChange={(e) => { setVoice(e.target.value); setNote(null); }}>
             {catalog.voices.map((v) => <option key={v.id} value={v.id}>{v.name}{v.language ? ` (${v.language})` : ""}{v.id === saved ? ", in use" : ""}</option>)}
           </select>

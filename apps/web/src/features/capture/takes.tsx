@@ -21,7 +21,7 @@ export function Takes({ takes, framing, canEdit }: { takes: TakeView[]; framing:
     <>
       {current?.artifactId && <section aria-labelledby="take-title" className="panel p-6">
         <h2 id="take-title" className="text-xl font-semibold">Current take</h2>
-        <p className="mb-4 mt-1 text-muted">Take {current.number}, {clock(current.durationMs)} long. {current.source && `Recorded at ${current.source.width} × ${current.source.height}. `}{current.source?.hadAudio && "Its sound was removed. "}Brag checked the file, not what your app did, so watch it once.</p>
+        <p className="mb-4 mt-1 text-muted">Take {current.number}, {clock(current.durationMs)} long. {current.source && `Recorded at ${current.source.width} × ${current.source.height}. `}{current.source?.hadAudio && "Its sound was removed. "}{current.auto ? "Brag performed the steps and saw the result you expected. Watch it once." : "Brag checked the file, not what your app did, so watch it once."}</p>
         {current.blankSpans.length > 0 && <p role="status" className="mb-4 text-warn">Part of this take is blank: {current.blankSpans.map((s) => `${clock(s.startMs)} to ${clock(s.endMs)}`).join(", ")}. Trim it out or record again.</p>}
         <FramingEditor key={current.runId} runId={current.runId} src={videoUrl(current.artifactId)} durationMs={current.durationMs} saved={framing} canEdit={canEdit} />
       </section>}

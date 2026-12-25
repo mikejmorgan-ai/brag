@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"project_briefs": {
                   Row: {
-                    "allowed_mutations": NonNullable<Json>,"application_url": string,"aspect_ratio": string,"audience": string,"authorized_origins": (string)[],"call_to_action": string,"duration_seconds": number,"features_emphasize": (string)[],"features_exclude": (string)[],"objective": string,"primary_workflow": string,"project_id": string,"reference_links": NonNullable<Json>,"source_brief": string,"surprise_me": boolean,"vision": string,"pronunciations": NonNullable<Json>,"tone": string,"updated_at": string,"voice_id": string,"video_plan": NonNullable<Json>,"workspace_id": string
+                    "allowed_mutations": NonNullable<Json>,"application_url": string,"aspect_ratio": string,"audience": string,"authorized_origins": (string)[],"call_to_action": string,"duration_seconds": number,"features_emphasize": (string)[],"features_exclude": (string)[],"objective": string,"primary_workflow": string,"project_id": string,"pronunciations": NonNullable<Json>,"reference_links": NonNullable<Json>,"source_brief": string,"surprise_me": boolean,"tone": string,"updated_at": string,"vision": string,"voice_id": string,"video_plan": NonNullable<Json>,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id": string,"reference_links"?: Json,"source_brief"?: string,"surprise_me"?: boolean,"vision"?: string,"pronunciations"?: NonNullable<Json>,"tone"?: string,"updated_at"?: string,"voice_id"?: string,"video_plan"?: NonNullable<Json>,"workspace_id": string
+                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id": string,"pronunciations"?: NonNullable<Json>,"reference_links"?: NonNullable<Json>,"source_brief"?: string,"surprise_me"?: boolean,"tone"?: string,"updated_at"?: string,"vision"?: string,"voice_id"?: string,"video_plan"?: NonNullable<Json>,"workspace_id": string
                   }
                   Update: {
-                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id"?: string,"reference_links"?: Json,"source_brief"?: string,"surprise_me"?: boolean,"vision"?: string,"pronunciations"?: NonNullable<Json>,"tone"?: string,"updated_at"?: string,"voice_id"?: string,"video_plan"?: NonNullable<Json>,"workspace_id"?: string
+                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id"?: string,"pronunciations"?: NonNullable<Json>,"reference_links"?: NonNullable<Json>,"source_brief"?: string,"surprise_me"?: boolean,"tone"?: string,"updated_at"?: string,"vision"?: string,"voice_id"?: string,"video_plan"?: NonNullable<Json>,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -667,9 +667,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "am_team":
-{ Args: Record<PropertyKey, never>; Returns: boolean },
             "am_reviewer":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"am_team":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "approve_storyboard_version":
@@ -710,6 +711,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"demo_login_info":
+{ Args: { "p_project_id": string }; Returns: {
+              "login_url": string,"updated_at": string,"username": string
+            }[]
+                           },
 "enqueue_job":
 { Args: { "p_idempotency_key": string,"p_kind": Database["public"]['Enums']["job_kind"],"p_payload"?: Json,"p_project_id": string,"p_scene_key"?: string,"p_storyboard_version_id"?: string }; Returns: string
                            },
@@ -725,6 +731,14 @@ isOneToOne: false
 "invite_account":
 { Args: { "p_email": string }; Returns: undefined
                            },
+"read_demo_login":
+{ Args: { "p_project_id": string }; Returns: {
+              "login_url": string,"password": string,"username": string
+            }[]
+                           },
+"remove_demo_login":
+{ Args: { "p_project_id": string }; Returns: undefined
+                           },
 "review_funding":
 { Args: { "p_status": string,"p_submission_id": string }; Returns: undefined
                            },
@@ -733,6 +747,9 @@ isOneToOne: false
                            },
 "select_concept":
 { Args: { "p_concept_id": string }; Returns: undefined
+                           },
+"set_demo_login":
+{ Args: { "p_login_url": string,"p_password": string,"p_project_id": string,"p_username": string }; Returns: undefined
                            },
 "stale_files":
 { Args: { "p_limit"?: number }; Returns: {

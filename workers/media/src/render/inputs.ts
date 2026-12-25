@@ -90,6 +90,7 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
 
   const manifest = renderManifest.parse({
     storyboardVersionId: v.id, silent, brandKitId: kit?.id ?? null, brandRevision: kit?.revision ?? null,
+    brand: kit ? { primaryColor: kit.primary_color, backgroundColor: kit.background_color, textColor: kit.text_color, logoPath: kit.logo_path } : null,
     scenes: scenes.map((s) => ({ sceneKey: s.spec.sceneKey, sceneRunId: s.run.id, videoArtifactId: s.run.videoId, framing: s.framing, captureHash: s.captureHash, narrationHash: s.narrationHash, voiceSegmentId: s.voice?.id ?? null })),
   });
   return {

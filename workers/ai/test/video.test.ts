@@ -1,4 +1,4 @@
-import { customerVoice, FEATURED_VOICES, readVideoPlan, spokenScript, turns, videoPlan } from "@brag/contracts";
+import { customerVoice, APPROVED_VOICES, readVideoPlan, spokenScript, turns, videoPlan } from "@brag/contracts";
 import { voiceKey, voiceProblem } from "@brag/contracts/rules";
 import { describe, expect, it } from "vitest";
 import { readForm } from "../../../apps/web/src/features/format/form.ts";
@@ -8,9 +8,11 @@ describe("video format", () => {
     expect(turns("Hello there.\nCustomer: Does it export?\nIt does.").map((t) => t.speaker)).toEqual(["presenter", "customer", "presenter"]);
   });
   it("never gives the customer the presenter's voice", () => {
-    for (const v of FEATURED_VOICES) expect(customerVoice("", v.id)).not.toBe(v.id);
+    for (const v of APPROVED_VOICES) expect(customerVoice("", v.id)).not.toBe(v.id);
     expect(voiceKey("Just one voice.", "a", "b")).toBe("a");
-    expect(voiceKey("Customer: Why?", "a", "b")).toBe("a+b");
+    expect(voiceKey("Customer: Why?", "a", APPROVED_VOICES[1].id)).toBe(`a+${APPROVED_VOICES[1].id}`);
+    // A voice that isn't approved is never used, whatever was stored.
+    expect(voiceKey("Customer: Why?", "a", "b")).toBe(`a+${APPROVED_VOICES[2].id}`);
   });
   it("never speaks the labels", () => {
     expect(spokenScript("Presenter: Hi there.")).toBe("Hi there.");

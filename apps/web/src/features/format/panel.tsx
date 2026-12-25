@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CHOICE_LABEL, DEFAULT_NAMES, EXPERIENCE, EXPERIENCE_LABEL, FEATURED_VOICES, FORMAT_INFO, SCENE_CHOICES, SCENE_ITEMS, STORY_FIELDS, TYPE_INFO, VIDEO_FORMATS, VIDEO_TYPES, type VideoPlan } from "@brag/contracts";
+import { CHOICE_LABEL, DEFAULT_NAMES, EXPERIENCE, EXPERIENCE_LABEL, APPROVED_VOICES, FORMAT_INFO, SCENE_CHOICES, SCENE_ITEMS, STORY_FIELDS, TYPE_INFO, VIDEO_FORMATS, VIDEO_TYPES, type VideoPlan } from "@brag/contracts";
 import { ActionForm } from "@/components/action-form";
 import { describedBy, Field } from "@/components/ui";
 import { saveFormat } from "./actions";
@@ -37,7 +37,7 @@ export function FormatPanel({ projectId, plan, leaveOut, requestKey, hasScript }
                 {input("customerName", "Customer's name", plan.customerName, 40, { placeholder: DEFAULT_NAMES.customer })}
                 {input("customerRole", "Customer's role and business", plan.customerRole, 120, { placeholder: "Owner of a 6-person roofing company" })}
                 <Field id="experience" label="How much they know"><select {...wire("experience")} defaultValue={plan.experience}>{EXPERIENCE.map((x) => <option key={x} value={x}>{EXPERIENCE_LABEL[x]}</option>)}</select></Field>
-                <Field id="customerVoiceId" label="Customer's voice"><select {...wire("customerVoiceId")} defaultValue={plan.customerVoiceId}><option value="">Brag picks one unlike the presenter</option>{FEATURED_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
+                <Field id="customerVoiceId" label="Customer's voice"><select {...wire("customerVoiceId")} defaultValue={plan.customerVoiceId}><option value="">Brag picks one unlike the presenter</option>{APPROVED_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
               </div>
               {input("frustration", "Their main frustration", plan.frustration, 300)}
               {area("questions", "Questions they should ask", plan.questions.join("\n"), "One per line, up to 8. Brag answers only what it can back up.")}

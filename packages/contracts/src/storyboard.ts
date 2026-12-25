@@ -46,8 +46,8 @@ export const camera = z.object({
 export const SCENE_MODES = ["guided", "automated"] as const;
 export const sceneSpec = z.object({
   /**
-   * guided: the user performs the steps and records their own screen. This is the product's core flow.
-   * automated: Brag performs typed actions. Not offered in the app yet.
+   * guided: the user records their own screen. The temporary fallback.
+   * automated: Brag performs approved, typed actions and records them.
    */
   mode: z.enum(SCENE_MODES).default("guided"),
   /** Plain instructions shown as cues while recording, one visible action each. */

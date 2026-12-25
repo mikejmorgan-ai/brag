@@ -3,6 +3,7 @@ import { useState } from "react";
 import { DURATION_LIMITS, TONES, TYPE_INFO, VIDEO_TYPES, type ProjectBrief } from "@brag/contracts";
 import { saveProject } from "@/app/actions";
 import { Vision } from "@/features/brief/vision";
+import { SiteBrand } from "@/features/brands/site-brand";
 import type { BrandView } from "@/lib/projects";
 import { ActionForm } from "./action-form";
 import { Button, Field, describedBy } from "./ui";
@@ -28,6 +29,7 @@ export function BriefForm({ project, brandKits, draft, brand }: { project: { id:
                   <span>{TYPE_INFO[t].label}<span className="block text-sm text-muted">{TYPE_INFO[t].hint}</span></span></label>)}
               </fieldset>}
               {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? brand?.website ?? "", { type: "url", placeholder: "app.example.com" })}
+              {!project && <SiteBrand brandKits={brandKits} />}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}
               {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms", hint: "Brag writes in words they'd use. Say if they're experts or new to this." })}
               <Vision vision={b?.vision ?? ""} surpriseMe={b?.surpriseMe ?? false} error={e.vision} />

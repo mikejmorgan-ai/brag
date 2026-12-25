@@ -22,7 +22,7 @@ These are frozen while subsystem branches are open. To change one, write the pro
 
 `workers/media/src/main.ts` belongs to `feat/production`. Capture exports `processRecordingHandler` from `workers/media/src/ingest/index.ts`; the coordinator registers it when merging. New dependencies go in your own worker's `package.json`; the coordinator resolves the lockfile at merge.
 
-Read `docs/product.md` first: the core flow is guided recording by the user.
+Read `docs/product.md` first: the requirement is that Brag records the app; founder recording is a temporary fallback.
 
 ## Rules that hold everywhere
 
