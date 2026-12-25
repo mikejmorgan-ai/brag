@@ -186,6 +186,9 @@ importers:
       '@brag/security':
         specifier: workspace:*
         version: link:../../packages/security
+      '@brag/worker-media':
+        specifier: workspace:*
+        version: link:../media
       playwright:
         specifier: 1.63.0
         version: 1.63.0

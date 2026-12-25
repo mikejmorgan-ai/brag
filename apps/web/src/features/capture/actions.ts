@@ -13,7 +13,7 @@ export async function saveFraming(runId: string, input: SceneFraming): Promise<A
   const id = z.uuid().safeParse(runId), framing = sceneFraming.safeParse(input);
   if (!id.success) return invalid(id.error);
   if (!framing.success) return invalid(framing.error);
-  const run = await ctx.db.from("scene_runs").select("workspace_id,project_id,video_artifact_id").eq("id", id.data).eq("mode", "guided").eq("outcome", "passed").maybeSingle();
+  const run = await ctx.db.from("scene_runs").select("workspace_id,project_id,video_artifact_id").eq("id", id.data).in("mode", ["guided", "capture"]).eq("outcome", "passed").maybeSingle();
   if (run.error) return dbError(run.error);
   const video = run.data?.video_artifact_id ? await ctx.db.from("artifacts").select("duration_ms").eq("id", run.data.video_artifact_id).maybeSingle() : null;
   if (!run.data || !video?.data?.duration_ms) return fail("That recording doesn't exist anymore.");

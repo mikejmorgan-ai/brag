@@ -2,7 +2,7 @@
 
 A free walkthrough video generator for SaaS founders.
 
-Enter your app's address, get an outline and script, record your own screen with cues, and Brag adds the voice and finishes the video. See [product direction](docs/product.md).
+Brag's goal: give it your app's address, demo access and an approved storyboard, and it clicks through the app, records it, narrates and renders the video. **Automatic recording is being built.** Today you record your own screen with cues (a temporary fallback) and Brag adds the voice and finishes the video. See [product direction](docs/product.md).
 
 ## Run it locally
 

@@ -25,11 +25,13 @@ export function starterOutline(name: string, brief: Pick<ProjectBrief, "applicat
   ].map((s) => ({ ...s, estimatedSeconds: sceneSeconds(s.narration) })) };
 }
 
-/** What gets saved: blank rows removed, times recalculated, and every scene in the guided form the app records. */
+/** What gets saved: blank rows removed, times recalculated, and scenes without approved steps in the guided form. */
 export function tidy(board: Storyboard): Storyboard {
   const rows = (list: string[]) => list.map((x) => x.trim()).filter(Boolean);
   return { ...board, title: board.title.trim(), scenes: board.scenes.map((s) => ({
-    ...s, mode: "guided", actions: [], completion: [], title: s.title.trim(), goal: s.goal.trim(), narration: s.narration.trim(), steps: rows(s.steps), onScreenText: rows(s.onScreenText),
+    ...s,
+    // Steps a person approved for Brag to perform survive a script edit.
+    ...(s.mode === "automated" ? {} : { mode: "guided" as const, actions: [], completion: [] }), title: s.title.trim(), goal: s.goal.trim(), narration: s.narration.trim(), steps: rows(s.steps), onScreenText: rows(s.onScreenText),
     start: { ...s.start, url: s.start.url.trim() }, estimatedSeconds: sceneSeconds(s.narration),
   })) };
 }

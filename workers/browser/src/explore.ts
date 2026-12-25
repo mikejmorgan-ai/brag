@@ -36,7 +36,7 @@ async function cleanEnvironment(): Promise<boolean> {
 }
 /** Fails closed: no page is opened unless the browser is there and was shown to hold no secrets. */
 export const browserUnavailable = async (): Promise<Partial<Record<JobKind, BlockedCode>>> =>
-  existsSync(chromium.executablePath()) && (process.platform !== "linux" || (await (envCheck ??= cleanEnvironment().then((ok) => { if (!ok) envCheck = undefined; return ok; })))) ? {} : { explore: "browser_unavailable" };
+  existsSync(chromium.executablePath()) && (process.platform !== "linux" || (await (envCheck ??= cleanEnvironment().then((ok) => { if (!ok) envCheck = undefined; return ok; })))) ? {} : { explore: "browser_unavailable", rehearse_scene: "browser_unavailable", capture_scene: "browser_unavailable" };
 
 export function createExploreHandler(options: { resolver?: Resolver } = {}) {
   return async function explore(ctx: Ctx) {
