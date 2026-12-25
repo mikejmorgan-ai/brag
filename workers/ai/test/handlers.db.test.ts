@@ -142,6 +142,17 @@ describe("regenerate_scene", () => {
     expect(at(after, a.sceneKey).narration).toBe('Open with "Where did it start?"');
     expect(at(after, b.sceneKey).spec).toEqual(at(before, b.sceneKey).spec);
   });
+  it("answers a question without saving a new version, and remembers it", async () => {
+    const a = guided(), v1 = (await saveBoard(t, [a])).data!;
+    const same = (r: { input: string }) => ({ reply: "It opens on your contacts.", scenes: (JSON.parse(/<current_script>\n(.*)\n/.exec(r.input)![1]!) as object[]).map((s) => ({ ...s, evidence: [], unsupportedClaims: [] })) });
+    const s = scripted(same);
+    const first = await run("regenerate_scene", { parentVersionId: v1, sceneKey: null, instruction: "What does it open on?" }, s.provider);
+    expect(first.job.status).toBe("completed");
+    expect(first.events.find((e) => e.type === "chat.reply")?.message).toBe("It opens on your contacts.");
+    expect(await versions()).toHaveLength(1);
+    await run("regenerate_scene", { parentVersionId: v1, sceneKey: null, instruction: "And then?" }, s.provider);
+    expect(s.asked[1]!.input).toContain("<conversation_so_far>"); expect(s.asked[1]!.input).toContain("What does it open on?");
+  });
   it("changes one scene and nothing else, without needing an assessment", async () => {
     const a = guided(), b = guided({ title: "Second" }), v1 = (await saveBoard(t, [a, b])).data!;
     const { job, flags } = await run("regenerate_scene", { parentVersionId: v1, sceneKey: b.sceneKey, instruction: "Make it calmer." });
