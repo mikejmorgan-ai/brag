@@ -41,7 +41,7 @@ test("voice, render, review, download, funding review and staleness", async ({ p
   await test.step("a missing provider key is shown, not worked around", async () => {
     seed("script");
     startWorker({});
-    await expect(async () => { await page.goto(voiceover); await expect(page.getByText("Add an ElevenLabs key to the media worker.")).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 30_000 });
+    await expect(async () => { await page.goto(voiceover); await expect(page.getByText("This part of Brag isn't available right now.")).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Load voices" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Generate", exact: true }).first()).toBeDisabled();
     await shot(page, "voiceover-blocked");

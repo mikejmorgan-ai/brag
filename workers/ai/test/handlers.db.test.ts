@@ -109,6 +109,18 @@ describe("draft_storyboard", () => {
     expect((await run("draft_storyboard", { conceptId: c, parentVersionId: v1 }, () => racing)).job.error).toMatchObject({ code: "stale_parent" });
     expect((await versions()).map((v) => v.origin)).toEqual(["user", "user"]);
   });
+  it("writes a split-off video from what was read in the project it came from, without citing it", async () => {
+    await assess();
+    const from = t.projectId, p = await t.db.from("projects").insert({ workspace_id: t.workspaceId, name: "Video 2" }).select("id").single();
+    expect((await t.db.from("project_briefs").insert({ project_id: p.data!.id, workspace_id: t.workspaceId, application_url: `${APP}/`, authorized_origins: [APP], duration_seconds: 60 })).error).toBeNull();
+    t.projectId = p.data!.id;
+    const s = scripted((r: unknown) => fixtureProvider(TEST).generate(r as never));
+    const { job } = await run("draft_storyboard", { conceptId: null, parentVersionId: null, fromProjectId: from }, s.provider);
+    expect(job.status).toBe("completed"); expect(s.asked[0]!.input).toContain('The page is headed');
+    const made = (await t.db.from("storyboard_versions").select("*,scenes(*)").eq("project_id", t.projectId)).data!;
+    expect(made[0]!.scenes.every((x) => sceneSpec.parse(x.spec).evidenceIds.length === 0)).toBe(true);
+    t.projectId = from;
+  });
   it("won't use a concept from another project", async () => {
     await assess(); expect((await run("draft_storyboard", { conceptId: randomUUID(), parentVersionId: null })).job.error).toMatchObject({ code: "concept_missing" });
   });
@@ -122,6 +134,14 @@ describe("draft_storyboard", () => {
 
 describe("regenerate_scene", () => {
   const guided = (over = {}) => scene({ mode: "guided", steps: ["Open Contacts"], actions: [], completion: [], start: { url: `${APP}/`, state: "" }, ...over });
+  it("applies feedback on the whole script and keeps the scenes it didn't touch", async () => {
+    const a = guided(), b = guided({ title: "Second" }), v1 = (await saveBoard(t, [a, b])).data!;
+    const { job } = await run("regenerate_scene", { parentVersionId: v1, sceneKey: null, instruction: 'Open with "Where did it start?"' });
+    expect(job.status).toBe("completed");
+    const [before, after] = await versions(), at = (v: typeof before, k: string) => v!.scenes.find((x) => x.scene_key === k)!;
+    expect(at(after, a.sceneKey).narration).toBe('Open with "Where did it start?"');
+    expect(at(after, b.sceneKey).spec).toEqual(at(before, b.sceneKey).spec);
+  });
   it("changes one scene and nothing else, without needing an assessment", async () => {
     const a = guided(), b = guided({ title: "Second" }), v1 = (await saveBoard(t, [a, b])).data!;
     const { job, flags } = await run("regenerate_scene", { parentVersionId: v1, sceneKey: b.sceneKey, instruction: "Make it calmer." });

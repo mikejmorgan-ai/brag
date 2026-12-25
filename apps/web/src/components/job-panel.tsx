@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BLOCKED_REASONS, type BlockedCode, type JobKind, type JobStatus } from "@brag/contracts";
+import { type JobKind, type JobStatus } from "@brag/contracts";
+import { isOurs, plainReason } from "@/lib/plain";
 import { cancelJob } from "@/app/actions";
 import { Button, JobBadge } from "./ui";
 
@@ -49,8 +50,8 @@ export function JobPanel({ jobId, title, workerOnline, active }: { jobId: string
           {job && ACTIVE.includes(job.status) && <Button variant="secondary" disabled={!!job.cancel_requested_at} onClick={async () => { const r = await cancelJob(jobId); if (!r.ok) setProblem(r.error); }}>{job.cancel_requested_at ? "Canceling" : "Cancel"}</Button>}
         </div>
       </div>
-      {job?.status === "queued" && !workerOnline && <p className="mt-3 text-warn">No worker is online for this step, so it's waiting in the queue.</p>}
-      {job?.status === "blocked" && <p className="mt-3 text-warn">{job.error?.message ?? BLOCKED_REASONS[job.blocked_code as BlockedCode]}</p>}
+      {job?.status === "queued" && !workerOnline && <p className="mt-3 text-warn">Your request is saved. This is taking longer than usual, so you can leave and come back.</p>}
+      {job?.status === "blocked" && <p className="mt-3 text-warn">{isOurs(job.blocked_code ?? "") ? plainReason(job.blocked_code!) : job.error?.message ?? plainReason(job.blocked_code ?? "")}</p>}
       {job?.status === "failed" && <p role="alert" className="mt-3 text-bad">{job.error?.message}</p>}
       {problem && <p role="status" className="mt-3 text-warn">{problem}</p>}
       {data && data.events.length > 0 && (

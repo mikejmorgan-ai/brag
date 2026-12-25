@@ -53,7 +53,7 @@ test("create, edit and reopen a project; other tenants can't open it", async ({ 
   await expect(page.getByLabel("Target length")).toHaveValue("120");
   await shot(page, "project");
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByText("No worker is online. Jobs will wait in the queue.").first()).toBeVisible();
+  await expect(page.getByText("Taking longer than usual").first()).toBeVisible();
   await shot(page, "settings");
 
   const other = await (await browser.newContext()).newPage();

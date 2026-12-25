@@ -2,6 +2,7 @@ import { JobPanel } from "@/components/job-panel";
 import { buttonClass, EvidenceBadge, EmptyState, Notice, TextLink } from "@/components/ui";
 import Link from "next/link";
 import { AssessForm } from "./assess-form";
+import { LinksForm } from "./links-form";
 import type { Assessment, FindingView, MapData, PageView } from "./data";
 import { WorkerNote } from "./worker-note";
 
@@ -32,6 +33,7 @@ export function AssessmentView({ projectId, address, data, sample }: { projectId
       {result ? <Results projectId={projectId} result={result} older={!!job && job.status !== "completed"} detail={connection?.detail ?? null} />
         : !active && !wall && <EmptyState title="Nothing read yet" action={byHand}>Reading your app is optional. It gives Brag real evidence to suggest ideas from.</EmptyState>}
       {result && reader}
+      <LinksForm projectId={projectId} links={data.links} />
     </div>
   );
 }
