@@ -2,7 +2,7 @@
  * Pure rules shared by the media worker and the web app, so "current", "stale" and "does it fit" can never
  * mean different things on each side. No Node APIs: the browser bundle uses this file.
  */
-import type { ProjectBrief } from "./domain.ts";
+import type { ProjectBrief, CtaKind } from "./domain.ts";
 import { customerVoice, DISCLOSURE, isDialogue, spokenScript } from "./video.ts";
 
 // Pronunciation -----------------------------------------------------------------------------
@@ -176,17 +176,31 @@ export const readingMs = (text: string, min = 2500, max = 5000) =>
   Math.min(max, Math.max(min, 600 + text.trim().split(/\s+/).filter(Boolean).length * 300));
 
 /** Bump when the template changes how the same inputs look. */
-export const TEMPLATE = "walkthrough-2";
-/** `disclosure` is shown when the script has a simulated customer. */
-export interface VideoText { opening: string; closing: string; callToAction: string; site: string; disclosure?: string }
-export function videoText(o: { title: string; openingLine?: string; closingLine?: string; callToAction: string; applicationUrl: string; narrations?: string[] }): VideoText {
+export const TEMPLATE = "walkthrough-3";
+export interface VideoText { opening: string; closing: string; callToAction: string; site: string; /** Where to act, without the scheme. "" means the site. */ link: string; /** Shown when the script has a simulated customer. */ disclosure?: string }
+/** Used only when the founder picked what viewers should do and wrote no words of their own. */
+export const CTA_WORDING: Record<CtaKind, string> = { "": "", demo: "Book a demo", register: "Register today", free: "Sign up for a free account", paid: "Start your paid plan", contact: "Talk to us" };
+export const ctaWording = (o: { callToAction: string; ctaKind?: CtaKind }) => o.callToAction.trim() || CTA_WORDING[o.ctaKind ?? ""];
+const shortLink = (url: string) => {
+  try { const u = new URL(url); return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "")}`; } catch { return ""; }
+};
+/**
+ * The scene that gets the early call to action: the last one before the close that shows a result, since that's
+ * when a viewer has a reason to act. With no result claimed, the scene before the close. None for very short videos.
+ */
+export function ctaSceneIndex(scenes: readonly { claimsOutcome: boolean }[]): number | null {
+  if (scenes.length < 3) return null;
+  const before = scenes.slice(0, -1), shown = before.map((s) => s.claimsOutcome).lastIndexOf(true);
+  return shown >= 0 ? shown : before.length - 1;
+}
+export function videoText(o: { title: string; openingLine?: string; closingLine?: string; callToAction: string; ctaKind?: CtaKind; ctaUrl?: string; applicationUrl: string; narrations?: string[] }): VideoText {
   let site = "";
   try { site = new URL(o.applicationUrl).hostname.replace(/^www\./, ""); } catch { /* No address was given. */ }
   const disclosure = o.narrations?.some(isDialogue) ? { disclosure: DISCLOSURE } : {};
-  return { opening: o.openingLine?.trim() || o.title.trim(), closing: o.closingLine?.trim() || o.title.trim(), callToAction: o.callToAction.trim(), site, ...disclosure };
+  return { opening: o.openingLine?.trim() || o.title.trim(), closing: o.closingLine?.trim() || o.title.trim(), callToAction: ctaWording(o), site, link: shortLink(o.ctaUrl ?? ""), ...disclosure };
 }
 export function cardFrames(t: VideoText) {
-  return { opening: toFrames(readingMs(t.opening, 1900, 2800)), ending: toFrames(readingMs(`${t.closing} ${t.callToAction} ${t.site}`, 2800, 3800)) };
+  return { opening: toFrames(readingMs(t.opening, 1900, 2800)), ending: toFrames(readingMs(`${t.closing} ${t.callToAction} ${t.link || t.site}`, 2800, 3800)) };
 }
 export const totalMs = (sceneFrames: number[], t: VideoText) => {
   const c = cardFrames(t);

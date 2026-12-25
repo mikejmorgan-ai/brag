@@ -10,6 +10,8 @@ Product address, authorized demo access and an approved use case and storyboard 
 
 1. **Address.** The founder enters their app's address and what the video should show.
    The founder can also copy Brag's prompt into their own AI and paste or upload the answer, which fills the form, offers a brand kit and saves its script as a first draft. A beta voice box turns spoken wishes into text ("surprise me" is allowed).
+Before Brag writes a script it takes a quick look at the app's public pages, with fixed rules and no AI: errors, broken links, filler text and starter templates. If something looks unfinished it says so and waits for the founder's go-ahead. It never blocks, and it doesn't judge design or anything behind a sign-in.
+
 2. **Outline and script.** Brag reads the public pages and drafts scenes: steps to perform, narration to be spoken, what viewers see. Everything is editable. Apps behind a login, or no AI provider, means writing it by hand from a clear starting outline.
 3. **Footage.** Today only the temporary fallback below exists. Brag does not yet drive or record an app.
 4. **Voice and finish.** Brag generates narration, fits it to the footage, adds framing, captions and brand, and renders 1920 × 1080.

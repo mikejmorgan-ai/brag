@@ -6,6 +6,15 @@ import { checkRevision, revisionDraft, settleRevision, checkConcepts, checkOutli
 import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, REVISE_RULES, reviseInput, rulesFor, SCENE_RULES, sceneInput } from "./prompts.ts";
 import { InvalidOutputError } from "./providers/http.ts";
 
+/** The last few things said on this project, oldest first. */
+async function conversation({ db, job }: JobContext): Promise<{ founder: string; you: string }[]> {
+  const jobs = await db.from("jobs").select("id,payload").eq("project_id", job.project_id).eq("workspace_id", job.workspace_id).eq("kind", "regenerate_scene").eq("status", "completed").is("payload->>sceneKey", null).order("created_at", { ascending: false }).limit(6);
+  if (!jobs.data?.length) return [];
+  const events = await db.from("job_events").select("job_id,message").in("job_id", jobs.data.map((j) => j.id)).eq("type", "chat.reply").order("id");
+  const reply = new Map(events.data?.map((e) => [e.job_id, e.message]));
+  return jobs.data.reverse().flatMap((j) => { const p = z.object({ instruction: z.string() }).safeParse(j.payload); return p.success ? [{ founder: p.data.instruction.slice(0, 1000), you: reply.get(j.id) ?? "" }] : []; });
+}
+
 const unusable = () => new JobError("invalid_output", "The AI provider's answer couldn't be used, even after one correction. Try again, or write the outline yourself.");
 const stale = () => new JobError("stale_parent", "The outline changed while this was being written, so nothing was replaced. Start again from the newest version.");
 const saveFailed = () => new JobError("save_failed", "The result couldn't be saved.", true);
@@ -89,12 +98,13 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       if (!version.data || !parsed?.success) throw new JobError("read_failed", "The outline couldn't be read.", true);
       const scenes = parsed.data;
       if (!sceneKey) {
-        const draft = await generateChecked(provider, ctx, { schema: revisionDraft, schemaName: "revision", system: rulesFor(REVISE_RULES, plan), input: reviseInput(plan, scenes, instruction), check: (d) => checkRevision(d, scenes) });
+        const draft = await generateChecked(provider, ctx, { schema: revisionDraft, schemaName: "revision", system: rulesFor(REVISE_RULES, plan), input: reviseInput(plan, scenes, instruction, await conversation(ctx)), check: (d) => checkRevision(d, scenes) });
         const revised = settleRevision(draft, plan, scenes, instruction);
         const found = [...new Set(revised.scenes.flatMap((s) => s.evidenceIds))];
         const kept = new Set(found.length ? (await db.from("application_findings").select("id").eq("project_id", job.project_id).in("id", found)).data?.map((r) => r.id) : []);
         const result = await save(ctx, parentVersionId, { title: version.data.title, conceptId: version.data.concept_id, scenes: revised.scenes.map((s) => ({ ...s, evidenceIds: s.evidenceIds.filter((e) => kept.has(e)) })) }, revised.flags);
         if (result.storyboardVersionId === parentVersionId) await log("plan.unchanged", "The feedback changed nothing, so no new version was saved");
+        await log("chat.reply", draft.reply);
         return result;
       }
       const i = scenes.findIndex((s) => s.sceneKey === sceneKey), current = scenes[i];

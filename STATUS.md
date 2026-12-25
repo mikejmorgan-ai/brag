@@ -25,6 +25,10 @@
 - Workers: the image builds and all three start against a local database. Not yet deployed to Cloudflare, because the repository secrets are not set. No video has been made online yet, and Chromium's sandbox is untested on Cloudflare.
 - Not set up yet: custom SMTP (email to new people) and the Google provider.
 
+## Calls to action (branch, not merged)
+- Brief asks what viewers should do next (demo, register, free account, paid plan, contact), with optional wording and link. Shown after the result scene and on the end card. A video can't be clicked.
+- Release: apply `20261226000200_call_to_action.sql` to the hosted database first (by itself, not `supabase db push`), then merge, then redeploy the workers.
+
 ## Known limits
 - Assessment reads public pages only. Apps behind a login use a hand-written outline.
 - Narration and on-screen text support Latin, Greek and Cyrillic scripts, without emoji.

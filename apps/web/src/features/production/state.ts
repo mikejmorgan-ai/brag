@@ -82,7 +82,7 @@ export function renderChanges(r: RenderFacts, now: Current): string[] {
   else if (pairs.some(({ s, used }) => JSON.stringify(s.run!.framing) !== JSON.stringify(used.framing))) out.push("A trim or focus area changed");
   if (!m.silent && pairs.some(({ s, used }) => (s.narrationState === "current" ? s.segment!.id : null) !== used.voiceSegmentId)) out.push("The narration, voice or a pronunciation changed");
   if (m.brandKitId !== (now.brand?.id ?? null) || m.brandRevision !== (now.brand?.revision ?? null)) out.push("The brand kit changed");
-  else if (r.text && (r.text.callToAction !== now.text.callToAction || r.text.site !== now.text.site)) out.push("The call to action or app address changed");
+  else if (r.text && (r.text.callToAction !== now.text.callToAction || r.text.site !== now.text.site || r.text.link !== now.text.link)) out.push("The call to action or app address changed");
   if (r.template !== null && r.template !== TEMPLATE) out.push("Brag's video style was updated");
   return out;
 }

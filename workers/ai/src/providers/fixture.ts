@@ -31,7 +31,7 @@ function script(r: StructuredRequest<z.ZodType>): unknown {
   if (r.schemaName === "revision") {
     // The fixture "applies" feedback by making it the first scene's narration and leaving the rest alone.
     const current = read(r.input, "current_script"), ask = read(r.input, "founder_feedback");
-    return { scenes: current.map((s: { narration: string }, i: number) => ({ ...s, narration: i ? s.narration : ask, evidence: [], unsupportedClaims: [] })) };
+    return { reply: "I made that change to the first scene.", scenes: current.map((s: { narration: string }, i: number) => ({ ...s, narration: i ? s.narration : ask, evidence: [], unsupportedClaims: [] })) };
   }
   const brief = read(r.input, "brief"), data = read(r.input, "untrusted_page_data");
   const seen = (data.findings as Finding[]).filter((f) => f.status === "observed");

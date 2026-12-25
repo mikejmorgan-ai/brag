@@ -20,6 +20,8 @@ export interface CompositionScene {
   /** Times are in the recording, as the user set them. */
   focus: FocusRegion[]; maxZoom: number;
   labels: string[];
+  /** This scene shows the early call to action. */
+  cta?: boolean;
   /** Real pointer events. Always empty for guided footage. */
   events: TimelineEvent[];
   narration: { file: string; atMs: number; durationMs: number } | null;
@@ -29,7 +31,7 @@ export interface CompositionScene {
 export interface Composition { text: VideoText; brand: Brand | null; openingFrames: number; endingFrames: number; scenes: CompositionScene[]; music: boolean; workDir: string }
 
 export interface Cue { startMs: number; endMs: number; lines: string[]; words?: Word[] }
-export interface PlacedBox { what: "caption" | "label"; scene: number; text: string; fromFrame: number; toFrame: number; rect: Rect; coversFocus: boolean; hadChoice: boolean }
+export interface PlacedBox { what: "caption" | "label" | "cta"; scene: number; text: string; fromFrame: number; toFrame: number; rect: Rect; coversFocus: boolean; hadChoice: boolean }
 export interface PosterCandidate { jpeg: Uint8Array; scene: number; detail: number }
 export interface RenderReport { videoPath: string; frames: number; sceneStarts: number[]; decoded: { expected: number; got: number }[]; boxes: PlacedBox[]; cues: Cue[]; poster: PosterCandidate; seconds: number }
 /** Swappable: nothing outside compose/ knows how frames are drawn. */

@@ -180,7 +180,7 @@ export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: stri
   return { board: { title, conceptId, scenes }, flags };
 }
 /** A whole-script revision. `position` names the scene being changed; null is a new one. */
-export const revisionDraft = z.object({ scenes: z.array(z.object({ position: z.number().int().nullable(), ...sceneFields })).min(1).max(16) });
+export const revisionDraft = z.object({ reply: text(600).describe("What to tell the founder: what changed, or the answer to their question"), scenes: z.array(z.object({ position: z.number().int().nullable(), ...sceneFields })).min(1).max(16) });
 export type RevisionDraft = z.infer<typeof revisionDraft>;
 export const checkRevision = (d: RevisionDraft, current: SceneSpec[]): string[] => {
   const used = d.scenes.flatMap((s) => s.position ?? []);

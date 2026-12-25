@@ -1,5 +1,6 @@
 import { allowedMutation, projectBrief, readVideoPlan, videoConcept, BlockedError, JobError, type EvidenceStatus, type ProjectBrief, type VideoConcept, type VideoPlan } from "@brag/contracts";
 import type { Db, Job } from "@brag/jobs";
+import { ctaWording } from "@brag/contracts/rules";
 import { z } from "zod";
 
 export interface Evidence { alias: string; id: string; claim: string; status: EvidenceStatus; confidence: string; limitations: string; page: string | null }
@@ -36,7 +37,7 @@ export async function loadContext(db: Db, job: Job, need: "evidence" | "anything
   const brief: ProjectBrief = {
     applicationUrl: b.application_url, audience: b.audience, objective: b.objective, primaryWorkflow: b.primary_workflow, featuresEmphasize: b.features_emphasize,
     featuresExclude: b.features_exclude, durationSeconds: b.duration_seconds, aspectRatio: "16:9", tone: projectBrief.shape.tone.catch("clear").parse(b.tone), voiceId: b.voice_id,
-    callToAction: b.call_to_action, authorizedOrigins: b.authorized_origins, allowedMutations: z.array(allowedMutation).catch([]).parse(b.allowed_mutations), pronunciations: [],
+    callToAction: ctaWording({ callToAction: b.call_to_action, ctaKind: projectBrief.shape.ctaKind.catch("").parse(b.cta_kind) }), ctaKind: projectBrief.shape.ctaKind.catch("").parse(b.cta_kind), ctaUrl: "", authorizedOrigins: b.authorized_origins, allowedMutations: z.array(allowedMutation).catch([]).parse(b.allowed_mutations), pronunciations: [],
     vision: b.vision, surpriseMe: b.surprise_me, sourceBrief: b.source_brief,
   };
   const references = links.parse(b.reference_links).filter((l) => l.text).slice(0, 8);

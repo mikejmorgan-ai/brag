@@ -16,6 +16,7 @@ What you can rely on:
 What you may say:
 - Only state what an observed finding or the brief supports, and list the labels that support it. Never invent labels.
 - No numbers, customers, results, awards, comparisons or superlatives unless they appear in the findings or the brief.
+- Never offer a demo, trial, free account, price or booking the brief doesn't name. With no callToAction in the brief, end on the result without making an offer.
 - Never mention web addresses in text people hear or read. Never bring up anything in the brief's featuresExclude list.
 - If something important can't be backed up, leave it out and list it as missing or unsupported.
 
@@ -48,7 +49,7 @@ export const CONCEPT_RULES = `${RULES}
 
 ${STORY}
 
-Task: propose three different video concepts, or fewer if the findings can't support three. Each follows one viewer through one workflow from a real problem to a result they can see on screen. Differ in viewer, problem or workflow, not just wording. The hook is the first sentence the viewer hears. Use the brief's audience, objective, primaryWorkflow and callToAction when they're filled in.`;
+Task: propose three different video concepts, or fewer if the findings can't support three. Each follows one viewer through one workflow from a real problem to a result they can see on screen, produced by the app doing its job, not by a marketing page or a saved form field. Differ in viewer, problem or workflow, not just wording. The hook is the first sentence the viewer hears. Use the brief's audience, objective, primaryWorkflow and callToAction when they're filled in.`;
 
 export const OUTLINE_RULES = `${RULES}
 
@@ -56,6 +57,7 @@ ${STORY}
 
 Task: write the outline and script for the chosen concept. With no chosen_concept, build the story yourself from the brief and founder_vision.
 - The first scene has the role "hook": the viewer's problem and what they're about to see, within about five seconds. The last scene has the role "cta" and says the call to action. Before it, one scene has the role "payoff" and shows the result on screen. Scenes in between have the role "step".
+- Show the app doing its job for the viewer: the screens where it finds, sorts, calculates, drafts, schedules or reports something, and what comes out. Don't build the story on marketing or pricing pages, or on typing into a form and reloading to show it saved. If the findings show no such screen, say what's missing in unsupportedClaims instead of pretending.
 - Follow one workflow in order. Each scene starts where the last one ended, or gives a page to open.
 - steps: one visible action each, as an instruction to the person recording. Name buttons and fields exactly as the findings do. Every scene has at least one step, even if it's only "Rest on the contacts list".
 - startUrl: copy an address from the pages list, or use the brief's applicationUrl.
@@ -68,14 +70,16 @@ Task: rewrite one scene of an existing outline. <current_scene> is the scene, <o
 
 export const REVISE_RULES = `${RULES}
 
-Task: apply the founder's feedback to the whole script. <current_script> numbers each scene. <founder_feedback> is what to change, often dictated.
+Task: you're talking with the founder about their video. <current_script> numbers each scene. <founder_feedback> is their newest message, often dictated: a change to make, a question, or both. <conversation_so_far> is what was said before, so you know what "that" or "the same" refers to. Apply only the newest message.
+- reply: one to three short, plain sentences to the founder. Say what you changed, or answer their question. The rules under "What you may say" apply to it too. If you changed nothing, say so and why.
+- A question or a comment with nothing to change returns every scene exactly as it was.
 - Return every scene that should be in the result, in order. position is the scene's number in current_script, or null for a scene the founder asked you to add. Leave a scene out only if they asked you to remove it.
 - A scene the feedback doesn't touch comes back with every field exactly as it was.
 - Where the founder gives exact words for narration, a step or a label, copy them character for character. Their own exact words win over the style and address rules above.
 - Follow limits they set for all scenes, such as keeping the order, keeping a label, the length, or words not to use.`;
 
-export function reviseInput(ctx: PlanContext, scenes: SceneSpec[], feedback: string): string {
-  return [shared(ctx), section("current_script", scenes.map((s, i) => ({
+export function reviseInput(ctx: PlanContext, scenes: SceneSpec[], feedback: string, earlier: { founder: string; you: string }[] = []): string {
+  return [shared(ctx), ...(earlier.length ? [section("conversation_so_far", earlier)] : []), section("current_script", scenes.map((s, i) => ({
     position: i + 1, title: s.title, goal: s.goal, startUrl: s.start.url, steps: s.steps, narration: s.narration, onScreenText: s.onScreenText, claimsOutcome: s.claimsOutcome,
   }))), section("founder_feedback", feedback), section("length", { seconds: ctx.brief.durationSeconds })].join("\n\n");
 }
@@ -84,10 +88,10 @@ export function reviseInput(ctx: PlanContext, scenes: SceneSpec[], feedback: str
 const section = (name: string, value: unknown) => `<${name}>\n${JSON.stringify(value).replace(/</g, "\\u003c")}\n</${name}>`;
 
 function shared(ctx: PlanContext): string {
-  const { applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction } = ctx.brief;
+  const { applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction, ctaKind } = ctx.brief;
   const { vision, surpriseMe, sourceBrief } = ctx.brief;
   return [
-    section("brief", { product: ctx.projectName, applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction: ctx.video?.scenes.cta === "never" ? "" : callToAction }),
+    section("brief", { product: ctx.projectName, applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction: ctx.video?.scenes.cta === "never" ? "" : callToAction, ...(ctaKind && ctx.video?.scenes.cta !== "never" && { viewerShould: ctaKind }) }),
     ...(vision || surpriseMe ? [section("founder_vision", { surpriseMe, words: vision })] : []),
     ...(sourceBrief ? [section("company_brief", sourceBrief)] : []),
     ...videoSection(ctx),

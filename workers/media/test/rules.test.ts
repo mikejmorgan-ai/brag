@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFrames, explainMisfit, fitScene, FPS, outAt, recordingSeconds, sourceAt, speak, stillsIn, TIMING, totalMs, videoText, voiceProblem } from "@brag/contracts/rules";
+import { cardFrames, explainMisfit, fitScene, FPS, outAt, recordingSeconds, sourceAt, speak, stillsIn, TIMING, totalMs, ctaSceneIndex, videoText, voiceProblem } from "@brag/contracts/rules";
 import { mapToWritten, wordsFromCharacters } from "../src/voice/align.ts";
 
 const speeds = (r: ReturnType<typeof fitScene>) => (r.ok ? r.pace.map((p) => (p.toMs - p.fromMs) / p.outMs) : []);
@@ -55,9 +55,21 @@ describe("fitting footage to narration", () => {
     expect(fitScene(5000 + short.offByMs, 9000).ok).toBe(true); expect(fitScene(30_000 - long.offByMs, 5000).ok).toBe(true);
     expect(fitScene(300, null)).toMatchObject({ ok: false, reason: "footage_empty" });
   });
+  it("words the call to action from what viewers should do, and keeps the founder's own words first", () => {
+    const of = (o: Partial<Parameters<typeof videoText>[0]>) => videoText({ title: "Tour", callToAction: "", applicationUrl: "https://www.example.com/x", ...o });
+    expect(of({ ctaKind: "demo", ctaUrl: "https://www.example.com/demo/?utm=1" })).toMatchObject({ callToAction: "Book a demo", link: "example.com/demo" });
+    expect(of({ ctaKind: "free", callToAction: "Try it with your own data" }).callToAction).toBe("Try it with your own data");
+    expect(of({}).callToAction).toBe("");
+  });
+  it("asks early after the last result shown, never on the closing scene", () => {
+    const of = (...claims: boolean[]) => ctaSceneIndex(claims.map((claimsOutcome) => ({ claimsOutcome })));
+    expect(of(false, true, false, false)).toBe(1);
+    expect(of(false, false, true)).toBe(1);
+    expect(of(false, true)).toBeNull();
+  });
   it("adds the opening and ending to the total", () => {
     const t = videoText({ title: "Tour", callToAction: "Start free", applicationUrl: "https://www.example.com/x" }), c = cardFrames(t);
-    expect(t).toEqual({ opening: "Tour", closing: "Tour", callToAction: "Start free", site: "example.com" });
+    expect(t).toEqual({ opening: "Tour", closing: "Tour", callToAction: "Start free", site: "example.com", link: "" });
     expect(totalMs([300], t)).toBeCloseTo(((c.opening + c.ending + 300) / FPS) * 1000);
   });
 });
