@@ -8,6 +8,8 @@ export const origin = z.string().max(300).refine((v) => {
 
 // Project brief ---------------------------------------------------------------
 
+export const BRIEF_LIMITS = { vision: 5000, sourceBrief: 40000 } as const;
+
 export const allowedMutation = z.object({
   /** Exact accessible name of the control the user authorizes, e.g. "Add contact". */
   label: z.string().trim().min(1).max(120),
@@ -42,6 +44,11 @@ export const projectBrief = z.object({
   authorizedOrigins: z.array(origin).max(10),
   allowedMutations: z.array(allowedMutation).max(20),
   pronunciations: z.array(z.object({ from: z.string().trim().min(1).max(80), to: z.string().trim().min(1).max(120) })).max(50),
+  /** What the founder said or typed they want from this video. */
+  vision: z.string().trim().max(BRIEF_LIMITS.vision).default(""),
+  surpriseMe: z.boolean().default(false),
+  /** The answer the founder's own AI wrote to Brag's company prompt, kept word for word. */
+  sourceBrief: z.string().trim().max(BRIEF_LIMITS.sourceBrief).default(""),
 });
 export type ProjectBrief = z.infer<typeof projectBrief>;
 
