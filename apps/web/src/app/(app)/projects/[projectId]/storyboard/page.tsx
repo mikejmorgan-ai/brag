@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoAdvance } from "@/components/auto-advance";
 import { buttonClass, EmptyState, Notice, PageHeader } from "@/components/ui";
-import { AutoDraft } from "@/features/planning/auto-draft";
 import { Concepts } from "@/features/planning/concepts";
 import { loadPlan } from "@/features/planning/data";
 import { ScriptFeedback } from "@/features/planning/feedback";
 import { History, OldVersion } from "@/features/planning/history";
 import { OutlineEditor } from "@/features/planning/outline-editor";
+import { ReadinessCheck } from "@/features/planning/readiness-panel";
 import { starterOutline } from "@/features/planning/outline";
 import { StartWriting } from "@/features/planning/start-writing";
 import { JobPanel } from "@/components/job-panel";
@@ -37,7 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {header}
       <div className="space-y-8">
         {asked && !viewing && asked !== latest?.id && <Notice tone="info" title="That version isn't in this project">Showing the newest one instead.</Notice>}
-        {draftNow && <AutoDraft projectId={project.id} />}
+        {!sample && latest?.status !== "approved" && <ReadinessCheck ctx={ctx} projectId={project.id} address={brief.applicationUrl} startDraft={draftNow} />}
         {busy && job?.kind === "draft_storyboard" && !latest && <Notice tone="info" title="Brag is writing your script">It will appear on this page when it&apos;s ready, usually in a minute or two. You don&apos;t need to do anything.</Notice>}
         {job && <JobPanel key={job.id} active={busy} jobId={job.id} title={JOB_TITLE[job.kind] ?? "Writing"} workerOnline={plan.ai[job.kind as keyof typeof plan.ai]?.online ?? false} />}
         {!sample && (latest
