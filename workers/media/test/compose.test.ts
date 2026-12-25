@@ -96,7 +96,7 @@ describe("brand and text", () => {
     loadFonts();
     const ctx = createCanvas(WIDTH, HEIGHT).getContext("2d"), long = "Wonderfully ".repeat(10).trim();
     expect(fit(long, { weight: "Bold", sizes: [116, 100, 86, 74, 62], maxWidth: 1560, maxLines: 3 })).toMatchObject({ lines: expect.objectContaining({ length: 3 }) });
-    const text = { opening: long, closing: long, callToAction: long, site: "a-very-long-subdomain-name.for-a-company.example" };
+    const text = { opening: long, closing: long, callToAction: long, site: "a-very-long-subdomain-name.for-a-company.example", link: "" };
     for (const brand of [null, { primaryColor: "#ffee00", backgroundColor: "#ffffff", textColor: "#111111", logoPath: null }]) {
       const t = themeFor(brand);
       for (const draw of [drawOpening, drawEnding]) {

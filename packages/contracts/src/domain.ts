@@ -23,6 +23,10 @@ export type AllowedMutation = z.infer<typeof allowedMutation>;
  * Finished-video length the pipeline is verified for. Longer tutorials are a later capability:
  * raise `max` only together with tested render time, memory and file-size limits.
  */
+/** What viewers are asked to do next. "" means the founder's own words only, or nothing. */
+export const CTA_KINDS = ["", "demo", "register", "free", "paid", "contact"] as const;
+export type CtaKind = (typeof CTA_KINDS)[number];
+
 export const DURATION_LIMITS = { min: 20, max: 180, default: 45 } as const;
 
 export const TONES = ["clear", "confident", "friendly", "technical"] as const;
@@ -41,6 +45,9 @@ export const projectBrief = z.object({
   tone: z.enum(TONES),
   voiceId: z.string().trim().max(120),
   callToAction: z.string().trim().max(120),
+  ctaKind: z.enum(CTA_KINDS).default(""),
+  /** Where viewers go to act. Shown on screen; a video file can't be clicked. */
+  ctaUrl: z.union([z.literal(""), httpsUrl.max(300)]).default(""),
   authorizedOrigins: z.array(origin).max(10),
   allowedMutations: z.array(allowedMutation).max(20),
   pronunciations: z.array(z.object({ from: z.string().trim().min(1).max(80), to: z.string().trim().min(1).max(120) })).max(50),
