@@ -60,6 +60,8 @@ export const renderManifest = z.object({
   })).min(1),
   brandKitId: uuid.nullable(),
   brandRevision: z.number().int().nullable(),
+  // What the brand held at that revision, since the saved brand can change later. Older renders lack it.
+  brand: z.object({ primaryColor: z.string(), backgroundColor: z.string(), textColor: z.string(), logoPath: z.string().nullable() }).nullable().optional(),
   silent: z.boolean(),
 });
 export type RenderManifest = z.infer<typeof renderManifest>;

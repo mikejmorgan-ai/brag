@@ -2,17 +2,21 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveBrandKit } from "@/app/actions";
 import { suggestFromWebsite } from "@/features/brands/actions";
+import { contrast } from "@/features/brands/colors";
+import { LogoChoices, SiteFonts, Swatches } from "@/features/brands/choices";
 import type { Scan } from "@/features/brands/scan";
 import type { BrandView } from "@/lib/projects";
 import { ActionForm } from "./action-form";
 import { Button, Field, describedBy } from "./ui";
 
-const luminance = (h: string) => { const c = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!; };
-const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+const DEFAULTS = { primaryColor: "#4C7DFF", backgroundColor: "#0F1216", textColor: "#F4F6FA" };
+/** The colors read from a website, as the form's fields. */
+const siteFields = (b: Scan["brand"]) => ({ ...(b.accent && { primaryColor: b.accent }), ...(b.background && b.text && { backgroundColor: b.background, textColor: b.text }) });
 export function BrandForm({ kit, defaultWebsite = "", autoSuggest = false, onScan }: { kit: BrandView | null; defaultWebsite?: string; autoSuggest?: boolean; onScan?: (s: Scan) => void }) {
-  const [v, set] = useState({ name: kit?.name ?? "", website: kit?.website || defaultWebsite, primaryColor: kit?.primaryColor ?? "#4C7DFF", backgroundColor: kit?.backgroundColor ?? "#0F1216", textColor: kit?.textColor ?? "#F4F6FA", openingLine: kit?.openingLine ?? "", closingLine: kit?.closingLine ?? "" });
+  const [v, set] = useState({ name: kit?.name ?? "", website: kit?.website || defaultWebsite, primaryColor: kit?.primaryColor ?? DEFAULTS.primaryColor, backgroundColor: kit?.backgroundColor ?? DEFAULTS.backgroundColor, textColor: kit?.textColor ?? DEFAULTS.textColor, openingLine: kit?.openingLine ?? "", closingLine: kit?.closingLine ?? "" });
   const [found, setFound] = useState<Scan["brand"] | null>(null);
   const [useLogo, setUseLogo] = useState(true);
+  const [logoAt, setLogoAt] = useState(0);
   const [problem, setProblem] = useState("");
   const [looking, look] = useTransition();
   // Fills only what's still empty, so nothing the person typed is replaced.
@@ -21,15 +25,21 @@ export function BrandForm({ kit, defaultWebsite = "", autoSuggest = false, onSca
     const r = await suggestFromWebsite(v.website);
     if (!r.ok) { if (!quiet) setProblem(r.error); return; }
     const b = r.data.brand;
-    setFound(b); setUseLogo(!kit?.logoPath); onScan?.(r.data);
-    set((now) => ({ ...now, name: now.name || b.name, openingLine: now.openingLine || (b.openingLines[0] ?? ""), closingLine: now.closingLine || (b.closingLines[0] ?? ""),
-      primaryColor: !kit && b.accent && now.primaryColor === "#4C7DFF" ? b.accent : now.primaryColor }));
+    setFound(b); setLogoAt(0); setUseLogo(!kit?.logoPath); onScan?.(r.data);
+    set((now) => {
+      // A new brand starts from the site's colors, unless the person has already picked some.
+      const untouched = !kit && (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).every((k) => now[k] === DEFAULTS[k]);
+      return { ...now, name: now.name || b.name, openingLine: now.openingLine || (b.openingLines[0] ?? ""), closingLine: now.closingLine || (b.closingLines[0] ?? ""), ...(untouched && siteFields(b)) };
+    });
   });
   const asked = useRef(false);
   useEffect(() => { if (autoSuggest && !asked.current) { asked.current = true; suggest(true); } });
   const id = (n: string) => `${kit?.id ?? "new"}-${n}`;
   const valid = [v.primaryColor, v.backgroundColor, v.textColor].every((c) => /^#[0-9a-f]{6}$/i.test(c));
   const ratio = valid ? contrast(v.backgroundColor, v.textColor) : null;
+  const site = Object.entries(found ? siteFields(found) : {}) as [keyof typeof DEFAULTS, string][];
+  const matches = site.every(([k, c]) => v[k].toUpperCase() === c);
+  const logo = found?.logos[logoAt];
   return (
     <ActionForm action={saveBrandKit.bind(null, kit?.id ?? null)} submit={kit ? "Save changes" : "Create brand"}>
       {(e) => <div className="grid gap-8 lg:grid-cols-2">
@@ -43,23 +53,24 @@ export function BrandForm({ kit, defaultWebsite = "", autoSuggest = false, onSca
           <div className="grid gap-4 sm:grid-cols-3">{([["primaryColor", "Accent"], ["backgroundColor", "Background"], ["textColor", "Text"]] as const).map(([k, l]) => <Field key={k} id={id(k)} label={l} error={e[k]}>
             <span className="flex gap-2"><input type="color" aria-label={`${l} color picker`} value={/^#[0-9a-f]{6}$/i.test(v[k]) ? v[k] : "#000000"} onChange={(ev) => set({ ...v, [k]: ev.target.value.toUpperCase() })} className="h-11 w-11 shrink-0 cursor-pointer rounded-lg border border-line-strong bg-ink p-1" />
               <input id={id(k)} name={k} value={v[k]} onChange={(ev) => set({ ...v, [k]: ev.target.value })} className="field timecode" aria-invalid={!!e[k]} /></span></Field>)}</div>
+          {found && found.swatches.length > 0 && <div className="-mt-2 space-y-2">
+            <Swatches swatches={found.swatches} selected={v.primaryColor} pick={(primaryColor) => set({ ...v, primaryColor })} />
+            <p role="status" className="text-sm text-muted">{found.certain ? "Colors from the website. Click one to use it as the accent, then save." : "Brag isn't sure which color is yours. Click one to use it as the accent."}</p>
+            {!matches && <Button variant="secondary" onClick={() => set((now) => ({ ...now, ...Object.fromEntries(site) }))}>Use the website&apos;s colors</Button>}
+          </div>}
+          {found && <SiteFonts fonts={found.fonts} />}
           {ratio !== null && ratio < 4.5 && <p role="status" className="text-warn">Text on this background is hard to read ({ratio.toFixed(1)} to 1). Aim for at least 4.5 to 1.</p>}
           <Field id={id("openingLine")} label="Opening line"><input id={id("openingLine")} name="openingLine" maxLength={120} value={v.openingLine} onChange={(ev) => set({ ...v, openingLine: ev.target.value })} className="field" /></Field>
           <Choices label="Other openings" options={found?.openingLines} value={v.openingLine} pick={(openingLine) => set({ ...v, openingLine })} />
           <Field id={id("closingLine")} label="Closing line"><input id={id("closingLine")} name="closingLine" maxLength={120} value={v.closingLine} onChange={(ev) => set({ ...v, closingLine: ev.target.value })} className="field" /></Field>
           <Choices label="Other closings" options={found?.closingLines} value={v.closingLine} pick={(closingLine) => set({ ...v, closingLine })} />
           <Field id={id("logo")} label="Logo" hint={kit?.logoPath ? "A logo is saved. Choose a file to replace it." : "PNG, JPEG or WebP, up to 2 MB."} error={e.logo}><input id={id("logo")} name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="field" aria-invalid={!!e.logo} aria-describedby={describedBy(id("logo"), true, e.logo)} /></Field>
-          {found?.logo && <label className="flex items-center gap-3">
-            <input type="checkbox" checked={useLogo} onChange={(ev) => setUseLogo(ev.target.checked)} />
-            {/* eslint-disable-next-line @next/next/no-img-element -- a data URL read moments ago */}
-            <img src={found.logo.dataUrl} alt="Suggested logo" className="size-10 rounded bg-white object-contain p-1" />
-            <span>Use the logo from the website</span>
-          </label>}
-          {found?.logo && useLogo && <input type="hidden" name="logoUrl" value={found.logo.url} />}
+          {found && logo && <LogoChoices logos={found.logos} at={logoAt} pick={setLogoAt} use={useLogo} setUse={setUseLogo} />}
+          {logo && useLogo && <input type="hidden" name="logoUrl" value={logo.url} />}
         </div>
-        <figure><div className="flex aspect-video flex-col justify-center rounded-xl border border-line px-[10%]" style={{ background: valid ? v.backgroundColor : "#000", color: valid ? v.textColor : "#fff" }}>{found?.logo && useLogo &&
+        <figure><div className="flex aspect-video flex-col justify-center rounded-xl border border-line px-[10%]" style={{ background: valid ? v.backgroundColor : "#000", color: valid ? v.textColor : "#fff" }}>{logo && useLogo &&
           // eslint-disable-next-line @next/next/no-img-element -- a data URL read moments ago
-          <img src={found.logo.dataUrl} alt="" className="mb-5 size-12 rounded-lg object-contain" />}<span className="mb-4 block h-1.5 w-14" style={{ background: v.primaryColor }} /><span className="text-3xl font-bold leading-tight">{v.openingLine || "Your opening line"}</span></div><figcaption className="mt-2 text-sm text-muted">A still preview. The finished opening is animated when you render.</figcaption></figure>
+          <img src={logo.dataUrl} alt="" className="mb-5 size-12 rounded-lg object-contain" />}<span className="mb-4 block h-1.5 w-14" style={{ background: v.primaryColor }} /><span className="text-3xl font-bold leading-tight">{v.openingLine || "Your opening line"}</span></div><figcaption className="mt-2 text-sm text-muted">A still preview. The finished opening is animated when you render.</figcaption></figure>
       </div>}
     </ActionForm>
   );
