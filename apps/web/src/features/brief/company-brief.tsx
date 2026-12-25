@@ -19,10 +19,10 @@ export function CompanyBrief({ onImport }: { onImport: (imported: Imported, sour
     if (!found.applicationUrl && !found.primaryWorkflow && !found.scenes.length)
       return setResult({ ok: false, title: "Brag couldn't find the headings in that.", detail: "Paste your AI's whole answer, with the headings from the prompt, such as PROJECT and BRAND KIT." });
     onImport(found, value);
-    const got = [found.applicationUrl || found.primaryWorkflow ? "the project details" : "", found.brand ? "your brand kit" : "", found.scenes.length ? `a ${found.scenes.length}-scene script` : ""].filter(Boolean).join(", ");
+    const got = [found.applicationUrl || found.primaryWorkflow ? "the project details" : "", found.brand ? "your brand" : "", found.scenes.length ? `a ${found.scenes.length}-scene script` : ""].filter(Boolean).join(", ");
     setResult({ ok: true, title: `Filled in ${got}. Check the form below, then continue.`, detail: [
       found.unknown.length ? `Your AI couldn't confirm: ${found.unknown.join(", ")}.` : "",
-      found.brand?.logoUrl ? `Logo: save ${found.brand.logoUrl} and add it on the Brand kit page.` : "",
+      found.brand?.logoUrl ? `Logo: save ${found.brand.logoUrl} and add it on the Brands page.` : "",
     ].filter(Boolean).join(" ") || undefined });
   };
   const upload = async (file: File | undefined) => {

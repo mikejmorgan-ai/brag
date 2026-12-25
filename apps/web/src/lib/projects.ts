@@ -42,12 +42,12 @@ export async function getProject(ctx: AppContext, id: string): Promise<ProjectVi
   return data ? toView(data) : notFound();
 }
 
-export interface BrandView { id: string; name: string; primaryColor: string; backgroundColor: string; textColor: string; openingLine: string; closingLine: string; revision: number; logoPath: string | null }
+export interface BrandView { id: string; name: string; website: string; primaryColor: string; backgroundColor: string; textColor: string; openingLine: string; closingLine: string; revision: number; logoPath: string | null }
 export async function listBrandKits(ctx: AppContext): Promise<BrandView[]> {
   if (ctx.mode === "sample") { const { logo_path, ...b } = sampleBrand; return [{ ...b, logoPath: logo_path }]; }
   const { data, error } = await ctx.db.from("brand_kits").select("*").eq("workspace_id", ctx.workspaceId).order("created_at");
   if (error) throw new Error(error.message);
-  return data.map((r) => ({ id: r.id, name: r.name, primaryColor: r.primary_color, backgroundColor: r.background_color, textColor: r.text_color, openingLine: r.opening_line, closingLine: r.closing_line, revision: r.revision, logoPath: r.logo_path }));
+  return data.map((r) => ({ id: r.id, name: r.name, website: r.website, primaryColor: r.primary_color, backgroundColor: r.background_color, textColor: r.text_color, openingLine: r.opening_line, closingLine: r.closing_line, revision: r.revision, logoPath: r.logo_path }));
 }
 
 export interface WorkerState { kind: JobKind; online: number; unavailable: string | null }

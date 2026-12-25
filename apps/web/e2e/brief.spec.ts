@@ -54,7 +54,7 @@ test("copy the prompt, bring the answer back, and speak a vision", async ({ page
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("4. SCRIPT AND RECORDING GUIDE");
 
   await page.getByLabel("Upload your AI's answer").setInputFiles({ name: "harbor.md", mimeType: "text/markdown", buffer: Buffer.from(answer) });
-  await expect(page.getByText(/Filled in the project details, your brand kit, a 2-scene script/)).toBeVisible();
+  await expect(page.getByText(/Filled in the project details, your brand, a 2-scene script/)).toBeVisible();
   await expect(page.getByLabel("Your app's web address")).toHaveValue("https://app.harbor.com");
   await expect(page.getByLabel("Project name")).toHaveValue("Harbor contacts");
 
@@ -72,7 +72,7 @@ test("copy the prompt, bring the answer back, and speak a vision", async ({ page
   await page.goto(page.url().replace(/\/storyboard$/, ""));
   await expect(page.getByLabel("Your vision, in your words")).toHaveValue(/No billing pages\./);
   await expect(page.getByRole("button", { name: "Brag, surprise me" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Brand kit")).not.toHaveValue("");
+  await expect(page.getByLabel("Brand", { exact: true })).not.toHaveValue("");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   expect(errors).toEqual([]);

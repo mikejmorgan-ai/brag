@@ -54,8 +54,9 @@ export type ProjectBrief = z.infer<typeof projectBrief>;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color such as #4C7DFF");
 export const brandKit = z.object({
-  name: z.string().trim().min(1, "Name the brand kit").max(80),
+  name: z.string().trim().min(1, "Name the brand").max(80),
   primaryColor: hex, backgroundColor: hex, textColor: hex,
+  website: z.string().trim().max(300).default(""),
   openingLine: z.string().trim().max(120),
   closingLine: z.string().trim().max(120),
 });

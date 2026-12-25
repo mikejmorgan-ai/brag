@@ -9,7 +9,7 @@ import { Button, Field, describedBy } from "./ui";
 
 const TONE_LABEL: Record<(typeof TONES)[number], string> = { clear: "Clear and calm", confident: "Confident", friendly: "Friendly", technical: "Technical" };
 export interface Draft { name: string; brief: Partial<ProjectBrief>; newBrandKit: string | null }
-export function BriefForm({ project, brandKits, draft }: { project: { id: string; name: string; brandKitId: string | null; brief: ProjectBrief } | null; brandKits: BrandView[]; draft?: Draft }) {
+export function BriefForm({ project, brandKits, draft, brand }: { project: { id: string; name: string; brandKitId: string | null; brief: ProjectBrief } | null; brandKits: BrandView[]; draft?: Draft; brand?: BrandView }) {
   const b: Partial<ProjectBrief> | undefined = project?.brief ?? draft?.brief;
   const [spoken, setSpoken] = useState(b?.pronunciations ?? []);
   return (
@@ -23,12 +23,12 @@ export function BriefForm({ project, brandKits, draft }: { project: { id: string
         return (
           <div className="max-w-3xl">
             <div className="space-y-6">
-              {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? "", { type: "url", placeholder: "app.example.com" })}
+              {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? brand?.website ?? "", { type: "url", placeholder: "app.example.com" })}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}
               {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms" })}
               <Vision vision={b?.vision ?? ""} surpriseMe={b?.surpriseMe ?? false} error={e.vision} />
               <input type="hidden" name="sourceBrief" value={b?.sourceBrief ?? ""} />
-              {draft?.newBrandKit && <label className="flex items-start gap-3"><input type="checkbox" name="createBrandKit" value="on" defaultChecked className="mt-1.5" /><span>Also create the brand kit <b>{draft.newBrandKit}</b> from your AI&apos;s answer<span className="block text-sm text-muted">Used if no other brand kit is picked under More options.</span></span></label>}
+              {draft?.newBrandKit && <label className="flex items-start gap-3"><input type="checkbox" name="createBrandKit" value="on" defaultChecked className="mt-1.5" /><span>Also create the brand <b>{draft.newBrandKit}</b> from your AI&apos;s answer<span className="block text-sm text-muted">Used if no other brand is picked under More options.</span></span></label>}
             </div>
             <details className="mt-8 border-t border-line pt-6" open={!!draft || Object.keys(e).some((k) => !["applicationUrl", "primaryWorkflow", "audience", "vision"].includes(k))}>
             <summary className="text-lg font-semibold">More options</summary>
@@ -46,7 +46,7 @@ export function BriefForm({ project, brandKits, draft }: { project: { id: string
                 <Field id="durationSeconds" label="Target length" hint={`${DURATION_LIMITS.min} to ${DURATION_LIMITS.max} seconds`} error={e.durationSeconds}><input id="durationSeconds" name="durationSeconds" type="number" min={DURATION_LIMITS.min} max={DURATION_LIMITS.max} defaultValue={b?.durationSeconds ?? DURATION_LIMITS.default} className="field" aria-invalid={!!e.durationSeconds} aria-describedby={describedBy("durationSeconds", true, e.durationSeconds)} /></Field>
                 <Field id="aspectRatio" label="Shape" hint="1920 × 1080 is the only format available now."><select id="aspectRatio" name="aspectRatio" className="field" aria-describedby="aspectRatio-hint"><option value="16:9">Landscape, 16:9</option></select></Field>
                 <Field id="tone" label="Tone"><select id="tone" name="tone" defaultValue={b?.tone ?? "clear"} className="field">{TONES.map((t) => <option key={t} value={t}>{TONE_LABEL[t]}</option>)}</select></Field>
-                <Field id="brandKitId" label="Brand kit"><select id="brandKitId" name="brandKitId" defaultValue={project?.brandKitId ?? ""} className="field"><option value="">None</option>{brandKits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
+                <Field id="brandKitId" label="Brand"><select id="brandKitId" name="brandKitId" defaultValue={project?.brandKitId ?? brand?.id ?? ""} className="field"><option value="">None</option>{brandKits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
                 <input type="hidden" name="allowedMutations" value={JSON.stringify(b?.allowedMutations ?? [])} />
                 <input type="hidden" name="authorizedOrigins" value={b?.authorizedOrigins?.join("\n") ?? ""} />
                 <input type="hidden" name="voiceId" value={b?.voiceId ?? ""} />
