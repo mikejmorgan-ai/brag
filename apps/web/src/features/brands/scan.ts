@@ -2,14 +2,18 @@
  * Reads a company's public website and proposes a brand: name, lines, colour, logo, and the
  * other companies it lists. Page content is data. It only ever fills form fields a person reviews.
  */
+import { siteColors, type Swatch } from "./colors";
+
 export interface Page { url: string; status: number; type: string; body: Uint8Array }
 export type Fetcher = (url: string, o?: { maxBytes?: number; timeoutMs?: number }) => Promise<Page>;
 
 export interface Company { name: string; website: string }
 export interface Suggestion {
   website: string; name: string; openingLines: string[]; closingLines: string[];
-  accent: string | null; logo: { url: string; dataUrl: string } | null;
+  accent: string | null; background: string | null; text: string | null; certain: boolean; swatches: Swatch[]; fonts: string[];
+  logo: Logo | null; logos: Logo[];
 }
+export interface Logo { url: string; dataUrl: string }
 export interface Scan { brand: Suggestion; portfolio: Company[] }
 
 const PERSONAL = new Set(["gmail.com", "googlemail.com", "yahoo.com", "hotmail.com", "outlook.com", "live.com", "msn.com", "icloud.com", "me.com",
@@ -28,6 +32,12 @@ export function homePage(input: string): string | null {
     const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `https://${v}`);
     return u.hostname.includes(".") ? `https://${u.hostname}/` : null;
   } catch { return null; }
+}
+
+/** The site a brand belongs to: "app.acme.com" and "www.acme.com" are both "acme.com". */
+export function brandSite(address: string): string | null {
+  const home = homePage(address);
+  return home ? new URL(home).hostname.replace(/^(www|app|my|dashboard|portal)\.(?=[^.]+\.)/, "") : null;
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", mdash: "—", ndash: "–", rsquo: "’", middot: "·" };
@@ -150,15 +160,25 @@ export function sniffImage(b: Uint8Array): "image/png" | "image/jpeg" | "image/w
   return at(0, "RIFF") && at(8, "WEBP") ? "image/webp" : null;
 }
 
-async function firstLogo(urls: string[], fetch: Fetcher): Promise<Suggestion["logo"]> {
-  for (const url of urls.slice(0, 4)) {
+/** Up to three different images that could be the logo, best guess first. */
+async function findLogos(urls: string[], fetch: Fetcher): Promise<Logo[]> {
+  const found = await Promise.all(urls.slice(0, 5).map(async (url): Promise<Logo | null> => {
     try {
       const r = await fetch(url, { maxBytes: 300_000, timeoutMs: 4000 });
       const type = ok(r) && sniffImage(r.body);
-      if (type) return { url: r.url, dataUrl: `data:${type};base64,${Buffer.from(r.body).toString("base64")}` };
-    } catch { /* Try the next candidate. */ }
-  }
-  return null;
+      return type ? { url: r.url, dataUrl: `data:${type};base64,${Buffer.from(r.body).toString("base64")}` } : null;
+    } catch { return null; }
+  }));
+  return [...new Map(found.flatMap((l) => (l ? [[l.dataUrl, l] as const] : []))).values()].slice(0, 3);
+}
+
+/** The page's own stylesheets. One that can't be read is skipped. */
+async function stylesheets(html: string, url: string, fetch: Fetcher): Promise<string[]> {
+  const hrefs = tags(html, "link").filter((l) => /(^|\s)stylesheet(\s|$)/i.test(l.rel ?? "") && l.href).flatMap((l) => {
+    try { const u = new URL(l.href!, url).href; return sameSite(u, url) ? [u] : []; } catch { return []; }
+  }).slice(0, 4);
+  const read = await Promise.all(hrefs.map((h) => fetch(h, { maxBytes: 1_000_000, timeoutMs: 4000 }).then((r) => (ok(r) ? text(r) : "")).catch(() => "")));
+  return read.filter(Boolean);
 }
 
 /** The brand for one website. Throws if the home page can't be read. */
@@ -168,7 +188,13 @@ export async function suggestBrand(website: string, fetch: Fetcher): Promise<{ b
   const html = text(page);
   const facts = readPage(html, page.url);
   const { logos, ...rest } = facts;
-  return { brand: { ...rest, website, logo: await firstLogo(logos, fetch) }, html, url: page.url };
+  const [images, css] = await Promise.all([findLogos(logos, fetch), stylesheets(html, page.url, fetch)]);
+  const colors = siteColors(html, css);
+  // The stylesheet's brand color beats theme-color, which is usually the page color.
+  const accent = colors.accent ?? rest.accent;
+  // theme-color alone is a hint, not a named brand color, so it stays a candidate to approve.
+  const swatches = accent && !colors.candidates.some((c) => c.hex === accent) ? [{ hex: accent, role: "Accent" }, ...colors.candidates] : colors.candidates;
+  return { brand: { ...rest, accent, background: colors.background, text: colors.text, certain: colors.certain, swatches, fonts: colors.fonts, website, logo: images[0] ?? null, logos: images }, html, url: page.url };
 }
 
 export async function scanSite(website: string, fetch: Fetcher): Promise<Scan> {

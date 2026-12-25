@@ -57,6 +57,12 @@ describe("tenant isolation", () => {
     for (const t of ["workers", "reviewers", "job_usage"] as const) expect((await a.db.from(t).select("*")).error).not.toBeNull();
     expect(TABLES.length).toBe(22);
   });
+  it("an owner can save every field of their own brand", async () => {
+    const kit = (await a.db.from("brand_kits").select("id").limit(1).single()).data!;
+    const r = await a.db.from("brand_kits").update({ name: "Kit", website: "https://kit.example/", primary_color: "#112233", background_color: "#000000", text_color: "#FFFFFF", opening_line: "o", closing_line: "c", logo_path: null }).eq("id", kit.id).select("id");
+    expect(r.error).toBeNull();
+    expect(r.data).toHaveLength(1);
+  });
   it("a project can't use another workspace's brand kit", async () => {
     const kit = (await a.db.from("brand_kits").select("id").limit(1).single()).data!;
     expect((await b.db.from("projects").update({ brand_kit_id: kit.id }).eq("id", b.projectId)).error).not.toBeNull();
