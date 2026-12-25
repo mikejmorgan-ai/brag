@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { DURATION_LIMITS, TONES, type ProjectBrief } from "@brag/contracts";
+import { DURATION_LIMITS, TONES, TYPE_INFO, VIDEO_TYPES, type ProjectBrief } from "@brag/contracts";
 import { saveProject } from "@/app/actions";
 import { Vision } from "@/features/brief/vision";
 import type { BrandView } from "@/lib/projects";
@@ -23,6 +23,10 @@ export function BriefForm({ project, brandKits, draft, brand }: { project: { id:
         return (
           <div className="max-w-3xl">
             <div className="space-y-6">
+              {!project && <fieldset className="space-y-3"><legend className="mb-2 font-semibold">What kind of video?</legend>
+                {VIDEO_TYPES.map((t) => <label key={t} className="flex items-start gap-3"><input type="radio" name="videoType" value={t} defaultChecked={t === "feature"} className="mt-1 size-4 shrink-0 accent-[#6ea8fe]" />
+                  <span>{TYPE_INFO[t].label}<span className="block text-sm text-muted">{TYPE_INFO[t].hint}</span></span></label>)}
+              </fieldset>}
               {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? brand?.website ?? "", { type: "url", placeholder: "app.example.com" })}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}
               {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms", hint: "Brag writes in words they'd use. Say if they're experts or new to this." })}

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CHOICE_LABEL, DEFAULT_NAMES, EXPERIENCE, EXPERIENCE_LABEL, FEATURED_VOICES, FORMAT_INFO, SCENE_CHOICES, SCENE_ITEMS, STORY_FIELDS, VIDEO_FORMATS, type VideoPlan } from "@brag/contracts";
+import { CHOICE_LABEL, DEFAULT_NAMES, EXPERIENCE, EXPERIENCE_LABEL, FEATURED_VOICES, FORMAT_INFO, SCENE_CHOICES, SCENE_ITEMS, STORY_FIELDS, TYPE_INFO, VIDEO_FORMATS, VIDEO_TYPES, type VideoPlan } from "@brag/contracts";
 import { ActionForm } from "@/components/action-form";
 import { describedBy, Field } from "@/components/ui";
 import { saveFormat } from "./actions";
@@ -18,6 +18,12 @@ export function FormatPanel({ projectId, plan, leaveOut, requestKey, hasScript }
         return (
           <div className="space-y-6">
             <input type="hidden" name="requestKey" value={requestKey} />
+            <fieldset className="space-y-3">
+              <legend className="mb-2 font-semibold">What kind of video?</legend>
+              {VIDEO_TYPES.map((t) => <label key={t} className="flex items-start gap-3"><input type="radio" name="videoType" value={t} defaultChecked={plan.videoType === t} className="mt-1 size-4 shrink-0 accent-[#6ea8fe]" />
+                <span>{TYPE_INFO[t].label}<span className="block text-sm text-muted">{TYPE_INFO[t].hint}</span></span></label>)}
+            </fieldset>
+
             <fieldset className="space-y-3">
               <legend className="mb-2 font-semibold">Video format</legend>
               {VIDEO_FORMATS.map((f) => <label key={f} className="flex items-start gap-3"><input type="radio" name="format" value={f} checked={format === f} onChange={() => setFormat(f)} className="mt-1 size-4 shrink-0 accent-[#6ea8fe]" />

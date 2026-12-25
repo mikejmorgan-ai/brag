@@ -4,6 +4,14 @@
  */
 import { z } from "zod";
 
+/** What kind of video this is. Asked when a video is started, and kept apart from how it is told. */
+export const VIDEO_TYPES = ["feature", "tour", "usecase"] as const;
+export const TYPE_INFO: Record<(typeof VIDEO_TYPES)[number], { label: string; hint: string }> = {
+  feature: { label: "One feature", hint: "Shows one thing your app does, from start to result." },
+  tour: { label: "Several features", hint: "A short walk through a few things your app does." },
+  usecase: { label: "A use case", hint: "Tells the problem as a story first, then shows your app solving it. Custom story graphics aren't available yet." },
+};
+
 export const VIDEO_FORMATS = ["narrator", "conversation", "walkthrough"] as const;
 export type VideoFormat = (typeof VIDEO_FORMATS)[number];
 export const FORMAT_INFO: Record<VideoFormat, { label: string; hint: string }> = {
@@ -52,6 +60,7 @@ const choices = z.object(Object.fromEntries(SCENE_ITEMS.map(([k]) => [k, z.enum(
 const story = z.object(Object.fromEntries(STORY_FIELDS.map(([k]) => [k, line(300)])) as Record<StoryField, z.ZodDefault<z.ZodString>>);
 
 export const videoPlan = z.object({
+  videoType: z.enum(VIDEO_TYPES).default("feature"),
   format: z.enum(VIDEO_FORMATS).default("narrator"),
   presenterName: line(40),
   customerName: line(40),

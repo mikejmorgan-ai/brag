@@ -37,6 +37,12 @@ const FORMAT_RULES = {
 - onScreenText: one or two clear labels per scene that say what the viewer is looking at.`,
 } as const;
 
+const TYPE_RULES = {
+  feature: "",
+  tour: "Video type: several features. Show two to four things the app does, one step scene or two each, joined by the job the viewer is doing. This replaces the one-workflow limit.",
+  usecase: `Video type: a use case story. Open on the problem happening to someone: what triggers it, how it spreads and what it costs, using only what the founder's story or the brief says. Say plainly when it is an example. Only then show the app dealing with it, and end on what changes. Invent no people, posts, numbers or outcomes.`,
+} as const;
+
 export const CONCEPT_RULES = `${RULES}
 
 ${STORY}
@@ -83,10 +89,10 @@ function videoSection({ video }: PlanContext): string[] {
     presenter: video.presenterName || DEFAULT_NAMES.presenter,
     customer: { name: video.customerName || DEFAULT_NAMES.customer, role: video.customerRole, frustration: video.frustration, experience: video.experience, questions: video.questions },
   };
-  return [section("video_plan", { format: video.format, ...people, story, show })];
+  return [section("video_plan", { videoType: video.videoType, format: video.format, ...people, story, show })];
 }
 /** The format's own instructions come from Brag, never from page data, so they belong with the rules. */
-export const rulesFor = (rules: string, ctx: PlanContext) => [rules, FORMAT_RULES[ctx.video?.format ?? "narrator"],
+export const rulesFor = (rules: string, ctx: PlanContext) => [rules, TYPE_RULES[ctx.video?.videoType ?? "feature"], FORMAT_RULES[ctx.video?.format ?? "narrator"],
   ctx.video?.scenes.cta === "never" ? 'The founder left the call to action out. The last scene still has the role "cta", but it only closes on the result: ask the viewer to do nothing.' : ""].filter(Boolean).join("\n\n");
 export const conceptInput = (ctx: PlanContext) => shared(ctx);
 const chosen = (ctx: PlanContext, { evidenceIds, ...rest }: VideoConcept) => section("chosen_concept", { ...rest, evidence: ctx.evidence.filter((e) => evidenceIds.includes(e.id)).map((e) => e.alias) });

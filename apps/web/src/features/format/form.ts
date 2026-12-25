@@ -9,7 +9,7 @@ export type ReadForm = { ok: true; plan: VideoPlan; leaveOut: string[] } | { ok:
 export function readForm(form: FormData): ReadForm {
   const get = (k: string) => String(form.get(k) ?? "");
   const plan = videoPlan.safeParse({
-    format: get("format") || undefined, presenterName: get("presenterName"), customerName: get("customerName"), customerRole: get("customerRole"),
+    videoType: form.get("videoType") ?? undefined, format: get("format") || undefined, presenterName: get("presenterName"), customerName: get("customerName"), customerRole: get("customerRole"),
     frustration: get("frustration"), experience: get("experience") || undefined, questions: rows(get("questions"), 200), customerVoiceId: get("customerVoiceId"),
     story: Object.fromEntries(STORY_FIELDS.map(([k]) => [k, get(`story.${k}`)])),
     scenes: Object.fromEntries(SCENE_ITEMS.map(([k]) => [k, get(`scenes.${k}`) || undefined])),
