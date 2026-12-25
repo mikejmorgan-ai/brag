@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CTA_KINDS, DURATION_LIMITS, TONES, type CtaKind, type ProjectBrief } from "@brag/contracts";
+import { CTA_KINDS, DURATION_LIMITS, TONES, TYPE_INFO, VIDEO_TYPES, type CtaKind, type ProjectBrief } from "@brag/contracts";
 import { saveProject } from "@/app/actions";
 import { Vision } from "@/features/brief/vision";
 import { SiteBrand } from "@/features/brands/site-brand";
@@ -25,6 +25,10 @@ export function BriefForm({ project, brandKits, draft, brand }: { project: { id:
         return (
           <div className="max-w-3xl">
             <div className="space-y-6">
+              {!project && <fieldset className="space-y-3"><legend className="mb-2 font-semibold">What kind of video?</legend>
+                {VIDEO_TYPES.map((t) => <label key={t} className="flex items-start gap-3"><input type="radio" name="videoType" value={t} defaultChecked={t === "feature"} className="mt-1 size-4 shrink-0 accent-[#6ea8fe]" />
+                  <span>{TYPE_INFO[t].label}<span className="block text-sm text-muted">{TYPE_INFO[t].hint}</span></span></label>)}
+              </fieldset>}
               {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? brand?.website ?? "", { type: "url", placeholder: "app.example.com" })}
               {!project && <SiteBrand brandKits={brandKits} />}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}

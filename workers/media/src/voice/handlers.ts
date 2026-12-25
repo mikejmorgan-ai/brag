@@ -1,11 +1,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BlockedError, JobError, projectBrief, type JobResult, type SpeechResult, type TtsProvider } from "@brag/contracts";
+import { BlockedError, JobError, customerVoice, isDialogue, projectBrief, readVideoPlan, spokenScript, type JobResult, type SpeechResult, type TtsProvider } from "@brag/contracts";
 import { saveArtifact, type JobContext } from "@brag/jobs";
 import { loudness, probe } from "../media/probe.ts";
-import { speak } from "@brag/contracts/rules";
+import { speak, voiceKey } from "@brag/contracts/rules";
 import { mapToWritten } from "./align.ts";
+import { speakDialogue } from "./dialogue.ts";
 import { ttsUnavailable } from "./provider.ts";
 
 export interface VoiceDeps { provider: () => TtsProvider | null }
@@ -54,29 +55,39 @@ export const previewVoiceHandler = (deps: VoiceDeps) => async (ctx: JobContext<"
 
 export const synthesizeVoiceHandler = (deps: VoiceDeps) => async (ctx: JobContext<"synthesize_voice">): Promise<JobResult<"synthesize_voice">> => {
   const provider = need(deps);
-  const { db, job, signal, log, payload: { voiceId } } = ctx;
+  const { db, job, signal, log } = ctx;
   if (!job.storyboard_version_id || !job.scene_key) throw new JobError("invalid_payload", "This job's settings are invalid.");
   const [scene, brief] = await Promise.all([
     db.from("scenes").select("title,narration,narration_hash,storyboard_versions!inner(status,project_id)").eq("storyboard_version_id", job.storyboard_version_id)
       .eq("scene_key", job.scene_key).eq("workspace_id", job.workspace_id).maybeSingle(),
-    db.from("project_briefs").select("pronunciations").eq("project_id", job.project_id).eq("workspace_id", job.workspace_id).maybeSingle(),
+    db.from("project_briefs").select("pronunciations,video_plan").eq("project_id", job.project_id).eq("workspace_id", job.workspace_id).maybeSingle(),
   ]);
   const s = scene.data, version = s?.storyboard_versions;
   if (!s || !version || version.project_id !== job.project_id) throw new JobError("scene_missing", "That scene doesn't exist in this project.");
   if (version.status !== "approved") throw new JobError("storyboard_not_approved", "The script changed after this was requested. Approve it and try again.");
   if (!s.narration.trim()) throw new JobError("no_narration", "This scene has no narration to speak.");
-  const { text, spans } = speak(s.narration, pairs.parse(brief.data?.pronunciations));
+  const plan = readVideoPlan(brief.data?.video_plan), customerVoiceId = plan.customerVoiceId;
+  const voiceId = plan.sceneVoices[job.scene_key] || ctx.payload.voiceId, written = spokenScript(s.narration);
+  const rules = pairs.parse(brief.data?.pronunciations), { text, spans } = speak(written, rules);
   await log("voice.requested", `Generating narration for "${s.title}" (${[...text].length} characters)`);
-  const speech = await provider.synthesize({ text, voiceId, signal });
-  const durationMs = await measure(speech, signal);
-  const alignment = mapToWritten(s.narration, text, spans, speech.alignment);
+  let speech: SpeechResult, durationMs: number, alignment;
+  if (isDialogue(s.narration)) {
+    const made = await speakDialogue(provider, { narration: s.narration, rules, presenterVoiceId: voiceId, customerVoiceId: customerVoice(customerVoiceId, voiceId), signal });
+    ({ speech, alignment } = made);
+    durationMs = await measure(speech, signal);
+  } else {
+    speech = await provider.synthesize({ text, voiceId, signal });
+    durationMs = await measure(speech, signal);
+    alignment = mapToWritten(written, text, spans, speech.alignment);
+  }
+  const voices = voiceKey(s.narration, voiceId, customerVoiceId);
   await log("voice.measured", `The narration is ${(durationMs / 1000).toFixed(1)} seconds long${alignment ? "" : ". The provider sent no usable word timings, so this scene can't have timed captions"}`, {}, alignment ? "info" : "warn");
   signal.throwIfAborted();
-  const a = await saveArtifact(db, job, { kind: "voice_audio", body: speech.audio, mimeType: speech.mimeType, durationMs, metadata: { provider: provider.id, voiceId } });
+  const a = await saveArtifact(db, job, { kind: "voice_audio", body: speech.audio, mimeType: speech.mimeType, durationMs, metadata: { provider: provider.id, voiceId: voices } });
   signal.throwIfAborted();
   const { data, error } = await db.from("voiceover_segments").insert({
     workspace_id: job.workspace_id, project_id: job.project_id, job_id: job.id, storyboard_version_id: job.storyboard_version_id, scene_key: job.scene_key,
-    narration_hash: s.narration_hash, input_text: text, provider: provider.id, voice_id: voiceId, provider_config: speech.config, artifact_id: a.id, duration_ms: durationMs,
+    narration_hash: s.narration_hash, input_text: text, provider: provider.id, voice_id: voices, provider_config: speech.config, artifact_id: a.id, duration_ms: durationMs,
     alignment, alignment_source: alignment ? "provider" : null, characters: speech.characters, estimated_cost_usd: speech.estimatedCostUsd,
   }).select("id").single();
   if (error) throw new JobError("segment_record_failed", "The narration couldn't be recorded.", true);

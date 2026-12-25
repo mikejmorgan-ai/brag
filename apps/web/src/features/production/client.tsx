@@ -7,7 +7,7 @@ import { startJob, submitForFunding } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { StartJobButton } from "@/components/start-job-button";
 import { Button, buttonClass, describedBy, Field } from "@/components/ui";
-import { saveVoice } from "./actions";
+import { saveSceneVoice, saveVoice } from "./actions";
 import type { Catalog } from "./data";
 import { clock, type Missing } from "./state";
 
@@ -37,6 +37,22 @@ export function VoicePicker({ projectId, saved, catalog, narrated, busy }: { pro
         {preview ? <audio key={preview.artifactId} controls preload="none" className="w-full" aria-label={`Sample of ${name}`} src={`/api/artifacts/${preview.artifactId}`} />
           : <><p className="mb-3 text-muted">No sample of {name} yet.</p><StartJobButton key={voice} label="Make a sample" variant="secondary" disabled={busy} projectId={projectId} kind="preview_voice" payload={{ voiceId: voice }} /></>}
       </div>
+    </div>
+  );
+}
+
+export function SceneVoice({ projectId, sceneKey, title, saved, voices }: { projectId: string; sceneKey: string; title: string; saved: string; voices: { id: string; name: string }[] }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <select className="field w-auto max-w-full" aria-label={`Voice for ${title}`} value={voices.some((v) => v.id === saved) ? saved : ""} disabled={pending}
+        onChange={(e) => { const voice = e.target.value; setError(null); start(async () => { const r = await saveSceneVoice(projectId, sceneKey, voice); if (r.ok) router.refresh(); else setError(r.error); }); }}>
+        <option value="">Same voice as the video</option>
+        {voices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+      </select>
+      {error && <p role="alert" className="text-bad">{error}</p>}
     </div>
   );
 }

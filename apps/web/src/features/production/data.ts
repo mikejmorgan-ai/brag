@@ -14,7 +14,7 @@ const catalogMeta = z.object({
   voices: z.array(z.object({ id: z.string(), name: z.string(), language: z.string().nullable().catch(null) })).min(1),
 });
 const renderMeta = z.object({
-  template: z.string(), videoText: z.object({ opening: z.string(), closing: z.string(), callToAction: z.string(), site: z.string(), link: z.string().default("") }),
+  template: z.string(), videoText: z.object({ opening: z.string(), closing: z.string(), callToAction: z.string(), site: z.string(), link: z.string().default(""), disclosure: z.string().optional() }),
   scenesWithoutCaptionTimings: z.array(z.number()).catch([]), sceneStartsMs: z.array(z.number()).catch([]),
 });
 const need = <T>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as NonNullable<T>; };
@@ -60,9 +60,11 @@ export async function loadProduction(ctx: LiveContext, project: ProjectView) {
   });
   const segments: SegmentRow[] = need(segRows).map((s) => ({ id: s.id, sceneKey: s.scene_key, narrationHash: s.narration_hash, inputText: s.input_text, voiceId: s.voice_id, provider: s.provider, artifactId: s.artifact_id,
     durationMs: s.duration_ms, hasTimings: s.alignment_source !== null, characters: s.characters, costUsd: s.estimated_cost_usd }));
-  const brief = { voiceId: project.brief.voiceId, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(project.brief.pronunciations) };
+  const plan = project.videoPlan;
+  const brief = { voiceId: project.brief.voiceId, customerVoiceId: plan.customerVoiceId, sceneVoices: plan.sceneVoices, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(project.brief.pronunciations) };
   const scenes = sceneStates((v?.scenes ?? []).sort((a, b) => a.position - b.position).map((s) => ({ key: s.scene_key, position: s.position, title: s.title, narration: s.narration, captureHash: s.capture_hash, narrationHash: s.narration_hash, onScreenText: onScreen(s.spec) })), runs, segments, brief);
-  const text = videoText({ title: v?.title ?? project.name, openingLine: kit?.opening_line, closingLine: kit?.closing_line, callToAction: project.brief.callToAction, ctaKind: project.brief.ctaKind, ctaUrl: project.brief.ctaUrl, applicationUrl: project.brief.applicationUrl });
+  const noCta = plan.scenes.cta === "never";
+  const text = videoText({ title: v?.title ?? project.name, openingLine: kit?.opening_line, closingLine: kit?.closing_line, callToAction: noCta ? "" : project.brief.callToAction, ctaKind: noCta ? "" : project.brief.ctaKind, ctaUrl: noCta ? "" : project.brief.ctaUrl, applicationUrl: project.brief.applicationUrl, narrations: (v?.scenes ?? []).map((s) => s.narration) });
   const now = { contentHash: v?.content_hash ?? null, approved: v?.status === "approved", scenes, brand: kit && { id: kit.id, revision: kit.revision }, text };
 
   const rows = need(renderRows);

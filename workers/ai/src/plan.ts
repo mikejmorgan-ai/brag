@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { estimateNarrationSeconds, sceneSpec, videoConcept, DURATION_LIMITS, WORDS_PER_MINUTE, type SceneSpec, type Storyboard, type VideoConcept } from "@brag/contracts";
+import { estimateNarrationSeconds, sceneSpec, videoConcept, DURATION_LIMITS, isDialogue, spokenWords, turns, WORDS_PER_MINUTE, type SceneSpec, type Storyboard, type VideoConcept } from "@brag/contracts";
 import { authorizeAction } from "@brag/security";
 import { z } from "zod";
 import type { PlanContext } from "./context.ts";
@@ -49,7 +49,7 @@ const hostOf = (s: string) => { try { return new URL(/^https?:/i.test(s) ? s : `
 /** What the founder wrote, and that plus what Brag saw. Numbers and boasts need the second. Outside addresses need the first: a page can't vouch for one. */
 export interface Source { own: string; all: string }
 export function sourceText(ctx: PlanContext, extra = ""): Source {
-  const b = ctx.brief, own = [ctx.projectName, b.audience, b.objective, b.primaryWorkflow, b.callToAction, ...b.featuresEmphasize, extra].join("\n");
+  const b = ctx.brief, own = [ctx.projectName, b.audience, b.objective, b.primaryWorkflow, b.callToAction, ...b.featuresEmphasize, ...Object.values(ctx.video?.story ?? {}), ctx.video?.frustration ?? "", ...(ctx.video?.questions ?? []), extra].join("\n");
   return { own, all: [own, ...ctx.evidence.filter((e) => e.status !== "inferred").map((e) => e.claim), ...ctx.pages.flatMap((p) => [p.title, ...p.headings, ...p.controls, ...p.text]), ...(ctx.references ?? []).flatMap((r) => [r.title, r.text])].join("\n") };
 }
 export function unsupported(value: string, ctx: PlanContext, source: Source): string | null {
@@ -95,7 +95,7 @@ export function settleConcepts(d: ConceptsDraft, ctx: PlanContext): { concepts: 
 
 // Outlines --------------------------------------------------------------------------------------------------------------
 
-const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const wordCount = (s: string) => spokenWords(s).split(/\s+/).filter(Boolean).length;
 export const targetWords = (seconds: number) => Math.round((seconds / 60) * WORDS_PER_MINUTE);
 /** Time to speak the line plus a beat to see the result. Real timing comes from the recorded voice. */
 export const sceneSeconds = (narration: string) => Math.min(90, Math.max(3, Math.round((estimateNarrationSeconds(narration) + 1) * 10) / 10));
@@ -125,8 +125,9 @@ export function checkOutline(d: OutlineDraft, ctx: PlanContext): string[] {
   if (d.scenes[0]?.role !== "hook") out.push("The first scene must be the hook.");
   if (d.scenes.at(-1)?.role !== "cta") out.push("The last scene must be the call to action.");
   d.scenes.forEach((s, i) => { for (const p of sceneProblems(s, ctx, source, ctx.brief.applicationUrl)) out.push(`Scene ${i + 1}: ${p}.`); });
+  if (ctx.video?.format === "conversation" && !d.scenes.some((s) => turns(s.narration).some((t) => t.speaker === "customer"))) out.push('This is a conversational demo, so the customer must speak. Put each of their lines on its own line starting "Customer:".');
   const words = d.scenes.reduce((n, s) => n + wordCount(s.narration), 0), want = targetWords(ctx.brief.durationSeconds);
-  if (words < want * 0.6 || words > want * 1.1) out.push(`All narration together is ${words} words. It must be between ${Math.round(want * 0.7)} and ${want}.`);
+  if (ctx.video?.format !== "walkthrough" && (words < want * 0.6 || words > want * 1.1)) out.push(`All narration together is ${words} words. It must be between ${Math.round(want * 0.7)} and ${want}.`);
   return out;
 }
 export const checkScene = (d: SceneDraft, ctx: PlanContext, current: SceneSpec, instruction: string): string[] =>
@@ -137,7 +138,10 @@ function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: 
   const flag = (t: string) => flags.push({ sceneKey, text: t.slice(0, 500) });
   const clean = (v: string) => sentences(v).filter((x) => { const why = unsupported(x, ctx, source); if (why) flag(`Brag took out "${x.slice(0, 200)}" because ${why}.`); return !why; }).join(" ");
   const keep = (list: string[]) => list.map((x) => x.trim()).filter((x) => x && clean(x) !== "");
-  const narration = clean(s.narration), steps = keep(s.steps);
+  // A conversation is checked one speaker at a time, so each line keeps its label.
+  const script = turns(s.narration), talk = script.some((t) => t.speaker === "customer");
+  const narration = talk ? script.flatMap((t) => { const said = clean(t.text); return said ? [`${t.speaker === "customer" ? "Customer" : "Presenter"}: ${said}`] : []; }).join("\n") : clean(script.map((t) => t.text).join(" "));
+  const steps = keep(s.steps);
   const cited = [...new Set(s.evidence)].flatMap((a) => ctx.evidence.find((e) => e.alias === a) ?? []);
   let url = fallback;
   if (startProblem(s.startUrl, ctx, fallback)) flag(`The start address asked for is outside your app, so this scene starts at ${fallback.slice(0, 200)}. To use another address, change it under Your app first.`);
@@ -161,14 +165,16 @@ export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: stri
   const scenes = ordered.map((s) => {
     const key = randomUUID(), // With nothing read at all, one note about the whole outline says it better than one per scene.
       base = settleScene(s, ctx, source, ctx.brief.applicationUrl, key, flags, ctx.evidence.length > 0);
-    if (s === close && cta && ![base.narration, ...base.onScreenText].some((v) => v.toLowerCase().includes(cta.toLowerCase()))) {
-      base.narration = `${base.narration} ${/[.!?]$/.test(cta) ? cta : `${cta}.`}`.trim(); base.estimatedSeconds = sceneSeconds(base.narration);
+    if (s === close && cta && ctx.video?.scenes.cta !== "never" && ![base.narration, ...base.onScreenText].some((v) => v.toLowerCase().includes(cta.toLowerCase()))) {
+      const line = /[.!?]$/.test(cta) ? cta : `${cta}.`;
+      // In a conversation the presenter says it, never the customer whose turn happens to be last.
+      base.narration = (isDialogue(base.narration) ? `${base.narration}\nPresenter: ${line}` : `${base.narration} ${line}`).trim(); base.estimatedSeconds = sceneSeconds(base.narration);
     }
     // A payoff shows a result by definition, so the founder always confirms it.
     return sceneSpec.parse({ ...base, sceneKey: key, mode: "guided", claimsOutcome: base.claimsOutcome || s.role === "payoff" });
   });
   const seconds = Math.round(scenes.reduce((n, s) => n + s.estimatedSeconds, 0)), want = ctx.brief.durationSeconds;
-  if (seconds < want * 0.6 || seconds > want * 1.2) flags.push({ sceneKey: null, text: `This script takes about ${seconds} seconds to say. Your brief asks for ${want}.` });
+  if (ctx.video?.format !== "walkthrough" && (seconds < want * 0.6 || seconds > want * 1.2)) flags.push({ sceneKey: null, text: `This script takes about ${seconds} seconds to say. Your brief asks for ${want}.` });
   if (!ctx.evidence.length) flags.push({ sceneKey: null, text: "Brag wrote this from your description only, without reading your app. Check that each step matches what you see." });
   const title = unsupported(d.title, ctx, source) ? ctx.projectName : d.title;
   return { board: { title, conceptId, scenes }, flags };

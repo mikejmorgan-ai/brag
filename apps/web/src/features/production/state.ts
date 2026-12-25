@@ -1,11 +1,12 @@
 import type { RenderManifest, SceneFraming } from "@brag/contracts";
 import { DURATION_LIMITS } from "@brag/contracts";
+import { spokenScript } from "@brag/contracts";
 import { explainMisfit, fitScene, seconds, speak, stillsIn, TEMPLATE, totalMs, voiceProblem, type SceneFit, type Span, type VideoText, type VoiceProblem } from "@brag/contracts/rules";
 
 export interface SceneRow { key: string; position: number; title: string; narration: string; captureHash: string; narrationHash: string; onScreenText: string[] }
 export interface RunRow { id: string; sceneKey: string; captureHash: string; videoId: string; durationMs: number | null; framing: SceneFraming; metadata?: unknown }
 export interface SegmentRow { id: string; sceneKey: string; narrationHash: string; inputText: string; voiceId: string; provider: string; artifactId: string; durationMs: number; hasTimings: boolean; characters: number; costUsd: number | null }
-export interface Brief { voiceId: string; pronunciations: { from: string; to: string }[] }
+export interface Brief { voiceId: string; customerVoiceId?: string; sceneVoices?: Record<string, string>; pronunciations: { from: string; to: string }[] }
 export type NarrationState = "none" | "current" | VoiceProblem;
 export interface SceneState extends SceneRow {
   run: RunRow | null; trimmedMs: number | null;
@@ -35,7 +36,7 @@ export function sceneStates(scenes: SceneRow[], runs: RunRow[], segments: Segmen
     const narrationState: NarrationState = silentScene ? "none" : current ? "current" : problem(mine[0])!;
     const voiced = trimmedMs !== null && (silentScene || current) ? fitScene(trimmedMs, current && !silentScene ? current.durationMs : null, stills) : null;
     const silent = trimmedMs !== null ? fitScene(trimmedMs, null, stills) : null;
-    const spoken = speak(s.narration, brief.pronunciations).text;
+    const spoken = speak(spokenScript(s.narration), brief.pronunciations).text;
     return { ...s, run, trimmedMs, stills, spoken: spoken === s.narration.trim() ? null : spoken, narrationState, segment: silentScene ? null : current ?? mine[0] ?? null,
       voicedFit: voiced?.ok ? voiced : null, silentFit: silent?.ok ? silent : null, misfit: voiced && !voiced.ok ? explainMisfit(s.position, s.title, voiced) : null };
   });

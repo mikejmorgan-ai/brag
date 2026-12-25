@@ -42,7 +42,7 @@ export type SceneFailure = z.infer<typeof sceneFailure>;
 
 /** Audio offsets reported by the provider or a real aligner. Never evenly spaced guesses. */
 export const alignment = z.object({
-  words: z.array(z.object({ text: z.string(), startMs: z.number().min(0), endMs: z.number().min(0) })).max(2000),
+  words: z.array(z.object({ text: z.string(), startMs: z.number().min(0), endMs: z.number().min(0), speaker: z.literal("customer").optional() })).max(2000),
 });
 export type Alignment = z.infer<typeof alignment>;
 

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
+import { FORMAT_INFO } from "@brag/contracts";
+import { FormatPanel } from "@/features/format/panel";
 import { AutoAdvance } from "@/components/auto-advance";
 import { buttonClass, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { Concepts } from "@/features/planning/concepts";
@@ -32,7 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!brief.applicationUrl) return <>{header}<EmptyState title="Add your app's address first" action={<Link href={`/projects/${project.id}`} className={buttonClass()}>Edit project</Link>}>Every scene starts on a page of your app.</EmptyState></>;
   if (viewing && latest) return <>{header}<OldVersion projectId={project.id} version={viewing} latest={latest} /><History projectId={project.id} versions={plan.versions} viewing={viewing.id} /></>;
 
-  const editor = <OutlineEditor projectId={project.id} appUrl={brief.applicationUrl} origins={brief.authorizedOrigins} targetSeconds={brief.durationSeconds} readOnly={sample} latest={latest} starter={starterOutline(project.name, brief)}
+  const editor = <OutlineEditor projectId={project.id} appUrl={brief.applicationUrl} origins={brief.authorizedOrigins} targetSeconds={brief.durationSeconds} readOnly={sample} latest={latest} starter={starterOutline(project.name, project.videoPlan.scenes.cta === "never" ? { ...brief, callToAction: "", ctaKind: "" } : brief)}
     flags={plan.flags} findings={plan.findings} busy={busy} rewriter={plan.ai.regenerate_scene} />;
   const ideas = <Concepts projectId={project.id} concepts={plan.concepts} hasEvidence={plan.hasEvidence} latest={latest && { id: latest.id, version: latest.version }} busy={busy} planner={plan.ai.plan_concepts} />;
   return (
@@ -43,6 +46,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {asked && !viewing && asked !== latest?.id && <Notice tone="info" title="That version isn't in this project">Showing the newest one instead.</Notice>}
         {!sample && latest?.status !== "approved" && <ReadinessCheck ctx={ctx} projectId={project.id} address={brief.applicationUrl} startDraft={draftNow} />}
         {busy && job?.kind === "draft_storyboard" && !latest && <Notice tone="info" title="Brag is writing your script">It will appear on this page when it&apos;s ready, usually in a minute or two. You don&apos;t need to do anything.</Notice>}
+        {!sample && <details className="panel p-5"><summary className="font-semibold">Format, story and what to show: {FORMAT_INFO[project.videoPlan.format].label}</summary>
+          <div className="mt-5"><FormatPanel key={project.id} projectId={project.id} plan={project.videoPlan} leaveOut={brief.featuresExclude} requestKey={randomUUID()} hasScript={!!latest} /></div></details>}
         {job && <JobPanel key={job.id} active={busy} jobId={job.id} title={JOB_TITLE[job.kind] ?? "Writing"} workerOnline={plan.ai[job.kind as keyof typeof plan.ai]?.online ?? false} />}
         {!sample && (latest
           ? <details className="panel p-5"><summary className="font-semibold">Ideas from your app</summary><div className="mt-5 space-y-5"><WorkerNote worker={plan.ai.plan_concepts} />{ideas}</div></details>

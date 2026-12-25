@@ -3,6 +3,7 @@
  * mean different things on each side. No Node APIs: the browser bundle uses this file.
  */
 import type { ProjectBrief, CtaKind } from "./domain.ts";
+import { customerVoice, DISCLOSURE, isDialogue, spokenScript } from "./video.ts";
 
 // Pronunciation -----------------------------------------------------------------------------
 
@@ -40,12 +41,15 @@ export function speak(narration: string, pronunciations: Pronunciations): { text
 
 export interface SegmentFacts { scene_key: string; narration_hash: string; input_text: string; voice_id: string }
 export type VoiceProblem = "missing" | "script_changed" | "voice_changed" | "pronunciation_changed";
-/** Contract rule 5: current when the narration hash, exact spoken text and voice all match. */
-export function voiceProblem(scene: { narration: string; narration_hash: string }, segment: SegmentFacts | undefined, brief: Pick<ProjectBrief, "voiceId" | "pronunciations">): VoiceProblem | null {
+/** Which voices a scene's audio is made with. A conversation uses two, so changing either makes it out of date. */
+export const voiceKey = (narration: string, voiceId: string, customerVoiceId = "") =>
+  isDialogue(narration) ? `${voiceId}+${customerVoice(customerVoiceId, voiceId)}` : voiceId;
+/** Contract rule 5: current when the narration hash, exact spoken text and voices all match. */
+export function voiceProblem(scene: { narration: string; narration_hash: string }, segment: SegmentFacts | undefined, brief: Pick<ProjectBrief, "voiceId" | "pronunciations"> & { customerVoiceId?: string; sceneVoices?: Record<string, string> }): VoiceProblem | null {
   if (!segment) return "missing";
   if (segment.narration_hash !== scene.narration_hash) return "script_changed";
-  if (segment.voice_id !== brief.voiceId) return "voice_changed";
-  return segment.input_text === speak(scene.narration, brief.pronunciations).text ? null : "pronunciation_changed";
+  if (segment.voice_id !== voiceKey(scene.narration, brief.sceneVoices?.[segment.scene_key] || brief.voiceId, brief.customerVoiceId)) return "voice_changed";
+  return segment.input_text === speak(spokenScript(scene.narration), brief.pronunciations).text ? null : "pronunciation_changed";
 }
 
 // Timing ------------------------------------------------------------------------------------
@@ -173,7 +177,7 @@ export const readingMs = (text: string, min = 2500, max = 5000) =>
 
 /** Bump when the template changes how the same inputs look. */
 export const TEMPLATE = "walkthrough-3";
-export interface VideoText { opening: string; closing: string; callToAction: string; site: string; /** Where to act, without the scheme. "" means the site. */ link: string }
+export interface VideoText { opening: string; closing: string; callToAction: string; site: string; /** Where to act, without the scheme. "" means the site. */ link: string; /** Shown when the script has a simulated customer. */ disclosure?: string }
 /** Used only when the founder picked what viewers should do and wrote no words of their own. */
 export const CTA_WORDING: Record<CtaKind, string> = { "": "", demo: "Book a demo", register: "Register today", free: "Sign up for a free account", paid: "Start your paid plan", contact: "Talk to us" };
 export const ctaWording = (o: { callToAction: string; ctaKind?: CtaKind }) => o.callToAction.trim() || CTA_WORDING[o.ctaKind ?? ""];
@@ -189,10 +193,11 @@ export function ctaSceneIndex(scenes: readonly { claimsOutcome: boolean }[]): nu
   const before = scenes.slice(0, -1), shown = before.map((s) => s.claimsOutcome).lastIndexOf(true);
   return shown >= 0 ? shown : before.length - 1;
 }
-export function videoText(o: { title: string; openingLine?: string; closingLine?: string; callToAction: string; ctaKind?: CtaKind; ctaUrl?: string; applicationUrl: string }): VideoText {
+export function videoText(o: { title: string; openingLine?: string; closingLine?: string; callToAction: string; ctaKind?: CtaKind; ctaUrl?: string; applicationUrl: string; narrations?: string[] }): VideoText {
   let site = "";
   try { site = new URL(o.applicationUrl).hostname.replace(/^www\./, ""); } catch { /* No address was given. */ }
-  return { opening: o.openingLine?.trim() || o.title.trim(), closing: o.closingLine?.trim() || o.title.trim(), callToAction: ctaWording(o), site, link: shortLink(o.ctaUrl ?? "") };
+  const disclosure = o.narrations?.some(isDialogue) ? { disclosure: DISCLOSURE } : {};
+  return { opening: o.openingLine?.trim() || o.title.trim(), closing: o.closingLine?.trim() || o.title.trim(), callToAction: ctaWording(o), site, link: shortLink(o.ctaUrl ?? ""), ...disclosure };
 }
 export function cardFrames(t: VideoText) {
   return { opening: toFrames(readingMs(t.opening, 1900, 2800)), ending: toFrames(readingMs(`${t.closing} ${t.callToAction} ${t.link || t.site}`, 2800, 3800)) };

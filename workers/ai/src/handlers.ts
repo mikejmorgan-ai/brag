@@ -3,7 +3,7 @@ import type { Handlers, JobContext } from "@brag/jobs";
 import { z } from "zod";
 import { loadConcept, loadContext } from "./context.ts";
 import { checkRevision, revisionDraft, settleRevision, checkConcepts, checkOutline, checkScene, conceptsDraft, outlineDraft, sceneDraft, settleConcepts, settleOutline, settleRewrite, type Flag } from "./plan.ts";
-import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, REVISE_RULES, reviseInput, SCENE_RULES, sceneInput } from "./prompts.ts";
+import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, REVISE_RULES, reviseInput, rulesFor, SCENE_RULES, sceneInput } from "./prompts.ts";
 import { InvalidOutputError } from "./providers/http.ts";
 
 /** The last few things said on this project, oldest first. */
@@ -78,7 +78,7 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       if (done) return { storyboardVersionId: done };
       const [plan, concept] = await Promise.all([loadContext(ctx.db, ctx.job, conceptId ? "evidence" : "anything", fromProjectId), conceptId ? loadConcept(ctx.db, ctx.job, conceptId) : null]);
       if (!plan.origins.includes(new URL(plan.brief.applicationUrl || "invalid:").origin)) throw new BlockedError("origin_not_authorized");
-      const draft = await generateChecked(provider, ctx, { schema: outlineDraft, schemaName: "outline", system: OUTLINE_RULES, input: outlineInput(plan, concept), check: (d) => checkOutline(d, plan) });
+      const draft = await generateChecked(provider, ctx, { schema: outlineDraft, schemaName: "outline", system: rulesFor(OUTLINE_RULES, plan), input: outlineInput(plan, concept), check: (d) => checkOutline(d, plan) });
       const settled = settleOutline(draft, plan, conceptId, plan.brief.callToAction || concept?.cta || "");
       if ("missing" in settled) throw unusable();
       // Another project's findings can inform the words, but a saved script may only cite its own.
@@ -98,7 +98,7 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       if (!version.data || !parsed?.success) throw new JobError("read_failed", "The outline couldn't be read.", true);
       const scenes = parsed.data;
       if (!sceneKey) {
-        const draft = await generateChecked(provider, ctx, { schema: revisionDraft, schemaName: "revision", system: REVISE_RULES, input: reviseInput(plan, scenes, instruction, await conversation(ctx)), check: (d) => checkRevision(d, scenes) });
+        const draft = await generateChecked(provider, ctx, { schema: revisionDraft, schemaName: "revision", system: rulesFor(REVISE_RULES, plan), input: reviseInput(plan, scenes, instruction, await conversation(ctx)), check: (d) => checkRevision(d, scenes) });
         const revised = settleRevision(draft, plan, scenes, instruction);
         const found = [...new Set(revised.scenes.flatMap((s) => s.evidenceIds))];
         const kept = new Set(found.length ? (await db.from("application_findings").select("id").eq("project_id", job.project_id).in("id", found)).data?.map((r) => r.id) : []);
@@ -110,7 +110,7 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       const i = scenes.findIndex((s) => s.sceneKey === sceneKey), current = scenes[i];
       if (!current) throw new JobError("scene_missing", "That scene isn't in the newest version of the outline.");
       const others = scenes.map((s, n) => ({ position: n + 1, title: s.title, narration: s.narration })).filter((s) => s.position !== i + 1);
-      const draft = await generateChecked(provider, ctx, { schema: sceneDraft, schemaName: "scene", system: SCENE_RULES, input: sceneInput(plan, current, others, i + 1, instruction), check: (d) => checkScene(d, plan, current, instruction) });
+      const draft = await generateChecked(provider, ctx, { schema: sceneDraft, schemaName: "scene", system: rulesFor(SCENE_RULES, plan), input: sceneInput(plan, current, others, i + 1, instruction), check: (d) => checkScene(d, plan, current, instruction) });
       const { scene, flags } = settleRewrite(draft, plan, current, instruction);
       // A newer assessment can remove findings that untouched scenes still point to.
       const ids = [...new Set(scenes.flatMap((s) => s.evidenceIds))];

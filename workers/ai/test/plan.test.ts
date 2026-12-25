@@ -1,4 +1,4 @@
-import { projectBrief, sceneSpec, storyboard, videoConcept } from "@brag/contracts";
+import { projectBrief, readVideoPlan, sceneSpec, storyboard, videoConcept } from "@brag/contracts";
 import { describe, expect, it } from "vitest";
 import type { PlanContext } from "../src/context.ts";
 import { checkConcepts, checkOutline, sceneSeconds, settleConcepts, settleOutline, settleRewrite, targetWords, type ConceptsDraft, type OutlineDraft, type SceneDraft } from "../src/plan.ts";
@@ -85,6 +85,17 @@ describe("outlines", () => {
   it("flags left-out features and steps that touch real data", () => {
     expect(checkOutline(outline({ narration: "Now meet the team page, where everyone on your side can be found." }), ctx()).join()).toMatch(/leaves out/);
     expect(settle(outline({ steps: ['Choose "Delete all contacts"'] })).flags[0]!.text).toMatch(/may change real data/);
+  });
+});
+
+describe("conversational demos", () => {
+  const talk = () => ({ ...ctx(), video: readVideoPlan({ format: "conversation" }) });
+  it("keeps who says what", () => {
+    const narration = "Presenter: This is where every contact lives.\nCustomer: Can I search it?\nPresenter: Yes, type a name.";
+    expect(settle(outline({ narration }), talk()).board.scenes[1]!.narration).toBe(narration);
+  });
+  it("asks for another draft when the customer never speaks", () => {
+    expect(checkOutline(outline(), talk()).join(" ")).toContain("customer must speak");
   });
 });
 

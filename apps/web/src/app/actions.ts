@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { DestinationError, parseApplicationUrl } from "@brag/security";
-import { brandKit, fundingSubmission, jobPayloads, projectBrief, type JobKind } from "@brag/contracts";
+import { brandKit, fundingSubmission, jobPayloads, projectBrief, readVideoPlan, type JobKind } from "@brag/contracts";
 import { approvedSiteBrand } from "@/features/brands/approve";
 import { importedOutline } from "@/features/brief/outline";
 import { parseBrief, type ImportedBrand } from "@/features/brief/parse";
@@ -124,7 +124,7 @@ export async function saveProject(id: string | null, _: unknown, form: FormData)
   const kitId = brandKitId ?? approved ?? (imported?.brand && form.get("createBrandKit") ? await importBrandKit(ctx, imported.brand) : null);
   const p = await ctx.db.from("projects").insert({ id: newId, workspace_id: ctx.workspaceId, name, brand_kit_id: kitId });
   if (p.error) return dbError(p.error);
-  const b = await ctx.db.from("project_briefs").insert({ project_id: newId, workspace_id: ctx.workspaceId, ...fromBrief(brief.data) });
+  const b = await ctx.db.from("project_briefs").insert({ project_id: newId, workspace_id: ctx.workspaceId, ...fromBrief(brief.data), video_plan: readVideoPlan({ videoType: form.get("videoType") ?? undefined }) });
   if (b.error) { await ctx.db.from("projects").delete().eq("id", newId); return dbError(b.error); }
   revalidatePath("/projects");
   // A script in the founder's AI answer becomes the first draft, so there's something to approve right away.
