@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   not_latest_version: "A newer storyboard version exists. Approve that one instead.",
   unknown_evidence: "A scene refers to evidence that isn't in this project.",
   daily_limit_reached: "You've reached today's free limit for this step. It resets over the next 24 hours.",
+  video_limit_reached: "Your free account covers 2 videos, and you've used them.",
   already_submitted: "This project already has a video in review. Withdraw it first to send a new one.",
   render_not_ready: "That video isn't finished yet.",
   consent_required: "Confirm that we may view this video.",
