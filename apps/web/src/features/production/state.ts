@@ -5,7 +5,7 @@ import { explainMisfit, fitScene, seconds, speak, stillsIn, TEMPLATE, totalMs, v
 export interface SceneRow { key: string; position: number; title: string; narration: string; captureHash: string; narrationHash: string; onScreenText: string[] }
 export interface RunRow { id: string; sceneKey: string; captureHash: string; videoId: string; durationMs: number | null; framing: SceneFraming; metadata?: unknown }
 export interface SegmentRow { id: string; sceneKey: string; narrationHash: string; inputText: string; voiceId: string; provider: string; artifactId: string; durationMs: number; hasTimings: boolean; characters: number; costUsd: number | null }
-export interface Brief { voiceId: string; pronunciations: { from: string; to: string }[] }
+export interface Brief { voiceId: string; customerVoiceId?: string; pronunciations: { from: string; to: string }[] }
 export type NarrationState = "none" | "current" | VoiceProblem;
 export interface SceneState extends SceneRow {
   run: RunRow | null; trimmedMs: number | null;

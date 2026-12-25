@@ -11,7 +11,7 @@ export const BAR = 38, RADIUS = 16;
 export const LANE = { y: 950, height: 68 } as const;
 export interface Rect { x: number; y: number; width: number; height: number }
 export interface Brand { primaryColor: string; backgroundColor: string; textColor: string; logoPath: string | null }
-export interface Word { text: string; startMs: number; endMs: number }
+export interface Word { text: string; startMs: number; endMs: number; speaker?: "customer" }
 
 export interface CompositionScene {
   title: string; file: string;

@@ -15,14 +15,14 @@ export function buildCues(words: Word[], sceneEndMs: number): Cue[] {
   words.forEach((w, i) => {
     current.push(w);
     const next = words[i + 1];
-    if (!next || ends(w) || next.startMs - w.endMs > 700) { sentences.push(current); current = []; }
+    if (!next || ends(w) || next.speaker !== w.speaker || next.startMs - w.endMs > 700) { sentences.push(current); current = []; }
   });
   const groups: Word[][] = [];
   for (const s of sentences) {
     const parts = split(s, Math.ceil(len(s) / CAPTION.targetChars));
     const prev = groups.at(-1), first = parts[0]!;
     // "Done. Now open it." reads better as one caption than as two flashes.
-    if (prev && parts.length === 1 && Math.min(len(prev), len(first)) < 12 && len(prev) + len(first) < CAPTION.targetChars && first[0]!.startMs - prev.at(-1)!.endMs < 700) prev.push(...first);
+    if (prev && parts.length === 1 && prev[0]!.speaker === first[0]!.speaker && Math.min(len(prev), len(first)) < 12 && len(prev) + len(first) < CAPTION.targetChars && first[0]!.startMs - prev.at(-1)!.endMs < 700) prev.push(...first);
     else groups.push(...parts);
   }
   return groups.map((g, i) => {

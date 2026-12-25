@@ -1,4 +1,4 @@
-import { allowedMutation, projectBrief, videoConcept, BlockedError, JobError, type EvidenceStatus, type ProjectBrief, type VideoConcept } from "@brag/contracts";
+import { allowedMutation, projectBrief, readVideoPlan, videoConcept, BlockedError, JobError, type EvidenceStatus, type ProjectBrief, type VideoConcept, type VideoPlan } from "@brag/contracts";
 import type { Db, Job } from "@brag/jobs";
 import { z } from "zod";
 
@@ -6,6 +6,7 @@ export interface Evidence { alias: string; id: string; claim: string; status: Ev
 export interface PageFacts { url: string; title: string; headings: string[]; navigation: string[]; controls: string[]; inputs: string[]; text: string[] }
 export interface PlanContext {
   brief: ProjectBrief; projectName: string;
+  video?: VideoPlan;
   /** From the founder's brief only. Nothing read from a page can add to it. */
   origins: string[];
   evidence: Evidence[]; pages: PageFacts[];
@@ -35,7 +36,7 @@ export async function loadContext(db: Db, job: Job, need: "evidence" | "anything
     callToAction: b.call_to_action, authorizedOrigins: b.authorized_origins, allowedMutations: z.array(allowedMutation).catch([]).parse(b.allowed_mutations), pronunciations: [],
     vision: b.vision, surpriseMe: b.surprise_me, sourceBrief: b.source_brief,
   };
-  const base = { brief, projectName: project.data.name, origins: b.authorized_origins };
+  const base = { brief, video: readVideoPlan(b.video_plan), projectName: project.data.name, origins: b.authorized_origins };
   if (!last.data) { if (need === "evidence") throw new BlockedError("no_evidence"); return { ...base, evidence: [], pages: [], workflows: [] }; }
 
   // Only the newest assessment counts: older pages may no longer look like this.

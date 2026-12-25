@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DURATION_LIMITS, uuid } from "./domain.ts";
+import { spokenWords } from "./video.ts";
 
 /**
  * Semantic locators only: no CSS, XPath or script. A locator that matches more than one
@@ -112,6 +113,6 @@ export type VideoConcept = z.infer<typeof videoConcept>;
 export const WORDS_PER_MINUTE = 165;
 /** Estimate only. Real timing comes from the generated audio file. */
 export function estimateNarrationSeconds(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const words = spokenWords(text).split(/\s+/).filter(Boolean).length;
   return Math.round((words / WORDS_PER_MINUTE) * 600) / 10;
 }

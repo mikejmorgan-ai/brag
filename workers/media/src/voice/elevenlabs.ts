@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { JobError, type SpeechRequest, type SpeechResult, type TtsProvider, type Voice } from "@brag/contracts";
+import { FEATURED_VOICES, JobError, type SpeechRequest, type SpeechResult, type TtsProvider, type Voice } from "@brag/contracts";
 import { wordsFromCharacters } from "./align.ts";
 
 /**
@@ -12,12 +12,7 @@ const OUTPUT_FORMAT = "mp3_44100_128"; // The documented default. Higher rates n
  * 0.7 to 1.2 on the Multilingual v2 and Flash v2.5 models. Style is for Multilingual v2; Flash doesn't take it.
  */
 export const voiceSettings = (model: string) => ({ stability: 0.4, similarity_boost: 0.8, speed: 1.1, ...(model === "eleven_multilingual_v2" ? { style: 0.35, use_speaker_boost: true } : {}) });
-/** The narrators the owner picked, offered first. The first is the default. */
-export const FEATURED_VOICES = [
-  { id: "6F5Zhi321D3Oq7v1oNT4", name: "Hank, deep and engaging narrator" },
-  { id: "UgBBYS2sOqTuMpoF3BR0", name: "Mark" },
-  { id: "kdmDKE6EkgrWrrykO9Qt", name: "Alexandra" },
-] as const;
+export { FEATURED_VOICES };
 const MAX_BODY = 40 * 1024 * 1024;
 const numbers = z.array(z.number());
 const speech = z.object({

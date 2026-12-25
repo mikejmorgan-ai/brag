@@ -3,7 +3,7 @@ import type { Handlers, JobContext } from "@brag/jobs";
 import { z } from "zod";
 import { loadConcept, loadContext } from "./context.ts";
 import { checkConcepts, checkOutline, checkScene, conceptsDraft, outlineDraft, sceneDraft, settleConcepts, settleOutline, settleRewrite, type Flag } from "./plan.ts";
-import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, SCENE_RULES, sceneInput } from "./prompts.ts";
+import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, rulesFor, SCENE_RULES, sceneInput } from "./prompts.ts";
 import { InvalidOutputError } from "./providers/http.ts";
 
 const unusable = () => new JobError("invalid_output", "The AI provider's answer couldn't be used, even after one correction. Try again, or write the outline yourself.");
@@ -69,7 +69,7 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       if (done) return { storyboardVersionId: done };
       const [plan, concept] = await Promise.all([loadContext(ctx.db, ctx.job, conceptId ? "evidence" : "anything"), conceptId ? loadConcept(ctx.db, ctx.job, conceptId) : null]);
       if (!plan.origins.includes(new URL(plan.brief.applicationUrl || "invalid:").origin)) throw new BlockedError("origin_not_authorized");
-      const draft = await generateChecked(provider, ctx, { schema: outlineDraft, schemaName: "outline", system: OUTLINE_RULES, input: outlineInput(plan, concept), check: (d) => checkOutline(d, plan) });
+      const draft = await generateChecked(provider, ctx, { schema: outlineDraft, schemaName: "outline", system: rulesFor(OUTLINE_RULES, plan), input: outlineInput(plan, concept), check: (d) => checkOutline(d, plan) });
       const settled = settleOutline(draft, plan, conceptId, plan.brief.callToAction || concept?.cta || "");
       if ("missing" in settled) throw unusable();
       return save(ctx, parentVersionId, settled.board, settled.flags);
@@ -88,7 +88,7 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       const scenes = parsed.data, i = scenes.findIndex((s) => s.sceneKey === sceneKey), current = scenes[i];
       if (!current) throw new JobError("scene_missing", "That scene isn't in the newest version of the outline.");
       const others = scenes.map((s, n) => ({ position: n + 1, title: s.title, narration: s.narration })).filter((s) => s.position !== i + 1);
-      const draft = await generateChecked(provider, ctx, { schema: sceneDraft, schemaName: "scene", system: SCENE_RULES, input: sceneInput(plan, current, others, i + 1, instruction), check: (d) => checkScene(d, plan, current, instruction) });
+      const draft = await generateChecked(provider, ctx, { schema: sceneDraft, schemaName: "scene", system: rulesFor(SCENE_RULES, plan), input: sceneInput(plan, current, others, i + 1, instruction), check: (d) => checkScene(d, plan, current, instruction) });
       const { scene, flags } = settleRewrite(draft, plan, current, instruction);
       // A newer assessment can remove findings that untouched scenes still point to.
       const ids = [...new Set(scenes.flatMap((s) => s.evidenceIds))];

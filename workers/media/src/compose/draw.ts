@@ -72,6 +72,7 @@ export function drawOpening(ctx: SKRSContext2D, f: number, t: Theme, text: Video
   ctx.fillStyle = t.accent; ctx.fillRect(LEFT, y, 120 * out((f - 3) / 20), 8); y += 48;
   const titleY = y; enter(ctx, f, 3, () => drawBlock(ctx, title, LEFT, titleY, t.text));
   if (site) enter(ctx, f, 8, () => drawBlock(ctx, site, LEFT, titleY + title.height + 32, t.muted));
+  drawDisclosure(ctx, f, t, text);
 }
 
 /** `start` is the frame of the video this card begins on. */
@@ -93,6 +94,14 @@ export function drawEnding(ctx: SKRSContext2D, f: number, t: Theme, text: VideoT
     y += pill;
   }
   if (site) { const at = y + 40; enter(ctx, f, 12, () => drawBlock(ctx, site, WIDTH / 2, at, t.muted, "center")); }
+  drawDisclosure(ctx, f, t, text);
+}
+
+/** Says plainly, on both cards, that the customer in a conversation is simulated. */
+function drawDisclosure(ctx: SKRSContext2D, f: number, t: Theme, text: VideoText) {
+  if (!text.disclosure) return;
+  const b = fit(text.disclosure, { weight: "Medium", sizes: [28], maxWidth: TEXT_WIDTH, maxLines: 1 });
+  enter(ctx, f, 8, () => drawBlock(ctx, b, WIDTH / 2, HEIGHT - SAFE - b.height, t.muted, "center"));
 }
 
 // Scene overlays ------------------------------------------------------------------------------

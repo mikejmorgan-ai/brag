@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
+import { FORMAT_INFO } from "@brag/contracts";
+import { FormatPanel } from "@/features/format/panel";
 import { AutoAdvance } from "@/components/auto-advance";
 import { buttonClass, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { AutoDraft } from "@/features/planning/auto-draft";
@@ -37,6 +40,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="space-y-8">
         {asked && !viewing && asked !== latest?.id && <Notice tone="info" title="That version isn't in this project">Showing the newest one instead.</Notice>}
         {draftNow && <AutoDraft projectId={project.id} />}
+        {!sample && <details className="panel p-5"><summary className="font-semibold">Format, story and what to show: {FORMAT_INFO[project.videoPlan.format].label}</summary>
+          <div className="mt-5"><FormatPanel key={project.id} projectId={project.id} plan={project.videoPlan} leaveOut={brief.featuresExclude} requestKey={randomUUID()} hasScript={!!latest} /></div></details>}
         {job && <JobPanel key={job.id} active={busy} jobId={job.id} title={JOB_TITLE[job.kind] ?? "Writing"} workerOnline={plan.ai[job.kind as keyof typeof plan.ai]?.online ?? false} />}
         {!sample && (latest
           ? <details className="panel p-5"><summary className="font-semibold">Ideas from your app</summary><div className="mt-5 space-y-5"><WorkerNote worker={plan.ai.plan_concepts} />{ideas}</div></details>

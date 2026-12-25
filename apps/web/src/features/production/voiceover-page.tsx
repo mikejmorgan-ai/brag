@@ -60,7 +60,7 @@ export async function VoiceoverPage({ ctx, project }: { ctx: AppContext; project
 
 function SceneRow({ s, p, job, project, ready, online, voices }: { s: SceneState; p: Production; job: JobRow | undefined; project: ProjectView; ready: boolean; online: boolean; voices: { id: string; name: string }[] }) {
   const seg = s.segment, active = isActive(job), stale = s.narrationState !== "current" && s.narrationState !== "none";
-  const voice = seg && (voices.find((v) => v.id === seg.voiceId)?.name ?? seg.voiceId);
+  const voice = seg && seg.voiceId.split("+").map((id) => voices.find((v) => v.id === id)?.name ?? id).join(" and ");
   return (
     <li className="p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">

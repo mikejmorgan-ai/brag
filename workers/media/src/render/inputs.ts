@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { alignment, BlockedError, DURATION_LIMITS, JobError, projectBrief, renderManifest, sceneFraming, sceneSpec, timeline, type RenderManifest, type SceneSpec } from "@brag/contracts";
+import { alignment, BlockedError, DURATION_LIMITS, JobError, projectBrief, readVideoPlan, renderManifest, sceneFraming, sceneSpec, timeline, type RenderManifest, type SceneSpec } from "@brag/contracts";
 import type { Db, Job } from "@brag/jobs";
 import { cardFrames, explainMisfit, fitScene, seconds, stillsIn, TEMPLATE, totalMs, videoText, voiceProblem, type SceneFit, type VideoText } from "@brag/contracts/rules";
 import type { Word } from "../compose/types.ts";
@@ -27,7 +27,7 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
   const [version, project, briefRow, runs, segments] = await Promise.all([
     db.from("storyboard_versions").select("id,title,status,concept_id,scenes(scene_key,position,title,narration,spec,capture_hash,narration_hash)").eq("id", job.storyboard_version_id ?? "").match(own).maybeSingle(),
     db.from("projects").select("name,brand_kits(id,workspace_id,revision,primary_color,background_color,text_color,opening_line,closing_line,logo_path)").eq("id", job.project_id).eq("workspace_id", job.workspace_id).maybeSingle(),
-    db.from("project_briefs").select("voice_id,pronunciations,call_to_action,application_url").match(own).maybeSingle(),
+    db.from("project_briefs").select("voice_id,pronunciations,call_to_action,application_url,video_plan").match(own).maybeSingle(),
     db.from("scene_runs").select("id,scene_key,capture_hash,timeline,video_artifact_id,mode").match(own).eq("outcome", "passed").in("mode", ["guided", "capture"]).not("video_artifact_id", "is", null).order("finished_at", { ascending: false }),
     db.from("voiceover_segments").select("id,scene_key,narration_hash,input_text,voice_id,provider,artifact_id,duration_ms,alignment").match(own).order("created_at", { ascending: false }),
   ]);
@@ -44,7 +44,8 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
   const unrecorded = found.filter((x) => !x.run);
   if (unrecorded.length) throw new BlockedError("missing_captures", `These scenes need a recording: ${list(unrecorded.map((x) => name(x.r)))}.`);
 
-  const brief = { voiceId: b.voice_id, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(b.pronunciations) };
+  const plan = readVideoPlan(b.video_plan);
+  const brief = { voiceId: b.voice_id, customerVoiceId: plan.customerVoiceId, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(b.pronunciations) };
   const usable = segments.data.filter((s) => s.provider !== "fixture" || process.env.NODE_ENV !== "production");
   const voices = rows.map((r) => (silent || !r.narration.trim() ? null : usable.find((s) => s.scene_key === r.scene_key && voiceProblem(r, s, brief) === null)));
   if (!silent) {
@@ -82,7 +83,7 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
 
   const kit = p.brand_kits;
   if (kit && kit.workspace_id !== job.workspace_id) throw new JobError("ownership", "A file this job needs doesn't belong to this workspace.");
-  const text = videoText({ title: v.title, openingLine: kit?.opening_line, closingLine: kit?.closing_line, callToAction: b.call_to_action, applicationUrl: b.application_url });
+  const text = videoText({ title: v.title, openingLine: kit?.opening_line, closingLine: kit?.closing_line, callToAction: plan.scenes.cta === "never" ? "" : b.call_to_action, applicationUrl: b.application_url, narrations: rows.map((r) => r.narration) });
   const plannedMs = totalMs(scenes.map((s) => s.fit.frames), text);
   if (plannedMs > DURATION_LIMITS.max * 1000) throw new JobError("video_too_long", `The finished video would run ${seconds(plannedMs)}. The limit is ${DURATION_LIMITS.max} seconds, so shorten the narration or trim footage.`);
   if (plannedMs < DURATION_LIMITS.min * 1000) throw new JobError("video_too_short", `The finished video would run ${seconds(plannedMs)}. It needs at least ${DURATION_LIMITS.min} seconds.`);
