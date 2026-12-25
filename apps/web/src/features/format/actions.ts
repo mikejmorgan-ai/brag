@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { readVideoPlan } from "@brag/contracts";
 import { z } from "zod";
 import { startJob } from "@/app/actions";
 import { getProject } from "@/lib/projects";
@@ -14,7 +15,11 @@ export async function saveFormat(projectId: string, _: unknown, form: FormData):
   const read = readForm(form);
   if (!read.ok) return fail("Check the highlighted fields.", read.fields);
   const { id } = await getProject(ctx, projectId);
-  const { data, error } = await ctx.db.from("project_briefs").update({ video_plan: read.plan, features_exclude: read.leaveOut }).eq("project_id", id).select("project_id").maybeSingle();
+  const current = await ctx.db.from("project_briefs").select("video_plan").eq("project_id", id).maybeSingle();
+  if (current.error) return dbError(current.error);
+  // Scene voices are chosen on the Voiceover page, so the form doesn't carry them.
+  const plan = { ...read.plan, sceneVoices: readVideoPlan(current.data?.video_plan).sceneVoices };
+  const { data, error } = await ctx.db.from("project_briefs").update({ video_plan: plan, features_exclude: read.leaveOut }).eq("project_id", id).select("project_id").maybeSingle();
   if (error) return dbError(error);
   if (!data) return fail("These choices weren't saved. Reload the page and try again.");
   revalidatePath(`/projects/${id}`, "layout");

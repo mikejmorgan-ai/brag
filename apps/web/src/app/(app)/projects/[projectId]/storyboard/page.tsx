@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!brief.applicationUrl) return <>{header}<EmptyState title="Add your app's address first" action={<Link href={`/projects/${project.id}`} className={buttonClass()}>Edit project</Link>}>Every scene starts on a page of your app.</EmptyState></>;
   if (viewing && latest) return <>{header}<OldVersion projectId={project.id} version={viewing} latest={latest} /><History projectId={project.id} versions={plan.versions} viewing={viewing.id} /></>;
 
-  const editor = <OutlineEditor projectId={project.id} appUrl={brief.applicationUrl} origins={brief.authorizedOrigins} targetSeconds={brief.durationSeconds} readOnly={sample} latest={latest} starter={starterOutline(project.name, brief)}
+  const editor = <OutlineEditor projectId={project.id} appUrl={brief.applicationUrl} origins={brief.authorizedOrigins} targetSeconds={brief.durationSeconds} readOnly={sample} latest={latest} starter={starterOutline(project.name, project.videoPlan.scenes.cta === "never" ? { ...brief, callToAction: "" } : brief)}
     flags={plan.flags} findings={plan.findings} busy={busy} rewriter={plan.ai.regenerate_scene} />;
   const ideas = <Concepts projectId={project.id} concepts={plan.concepts} hasEvidence={plan.hasEvidence} latest={latest && { id: latest.id, version: latest.version }} busy={busy} planner={plan.ai.plan_concepts} />;
   return (

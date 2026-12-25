@@ -1,7 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp, Copy, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { estimateNarrationSeconds, type SceneSpec } from "@brag/contracts";
+import { spokenWords, estimateNarrationSeconds, type SceneSpec } from "@brag/contracts";
 import { StartJobButton } from "@/components/start-job-button";
 import { Button, describedBy, EvidenceBadge, Field, Notice } from "@/components/ui";
 import type { FindingView, Readiness } from "./data";
@@ -11,7 +11,7 @@ interface Props {
   scene: SceneSpec; index: number; count: number; errors: Record<string, string>; flags: string[]; findings: Record<string, FindingView>; rewrite: RewriteState; full: boolean;
   onChange: (patch: Partial<SceneSpec>) => void; onMove: (by: -1 | 1) => void; onCopy: () => void; onRemove: () => void;
 }
-const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const words = (s: string) => spokenWords(s).split(/\s+/).filter(Boolean).length;
 
 export function SceneCard({ scene: s, index, count, errors, flags, findings, rewrite, full, onChange, onMove, onCopy, onRemove }: Props) {
   const id = (f: string) => `${s.sceneKey}-${f}`, err = (f: string) => errors[`scenes.${index}.${f}`], n = index + 1, name = `scene ${n}`;

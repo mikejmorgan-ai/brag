@@ -66,7 +66,7 @@ function shared(ctx: PlanContext): string {
   const { applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction } = ctx.brief;
   const { vision, surpriseMe, sourceBrief } = ctx.brief;
   return [
-    section("brief", { product: ctx.projectName, applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction }),
+    section("brief", { product: ctx.projectName, applicationUrl, audience, objective, primaryWorkflow, featuresEmphasize, featuresExclude, durationSeconds, tone, callToAction: ctx.video?.scenes.cta === "never" ? "" : callToAction }),
     ...(vision || surpriseMe ? [section("founder_vision", { surpriseMe, words: vision })] : []),
     ...(sourceBrief ? [section("company_brief", sourceBrief)] : []),
     ...videoSection(ctx),
@@ -86,7 +86,8 @@ function videoSection({ video }: PlanContext): string[] {
   return [section("video_plan", { format: video.format, ...people, story, show })];
 }
 /** The format's own instructions come from Brag, never from page data, so they belong with the rules. */
-export const rulesFor = (rules: string, ctx: PlanContext) => [rules, FORMAT_RULES[ctx.video?.format ?? "narrator"]].filter(Boolean).join("\n\n");
+export const rulesFor = (rules: string, ctx: PlanContext) => [rules, FORMAT_RULES[ctx.video?.format ?? "narrator"],
+  ctx.video?.scenes.cta === "never" ? 'The founder left the call to action out. The last scene still has the role "cta", but it only closes on the result: ask the viewer to do nothing.' : ""].filter(Boolean).join("\n\n");
 export const conceptInput = (ctx: PlanContext) => shared(ctx);
 const chosen = (ctx: PlanContext, { evidenceIds, ...rest }: VideoConcept) => section("chosen_concept", { ...rest, evidence: ctx.evidence.filter((e) => evidenceIds.includes(e.id)).map((e) => e.alias) });
 export function outlineInput(ctx: PlanContext, concept: VideoConcept | null): string {

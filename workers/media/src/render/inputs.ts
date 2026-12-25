@@ -45,7 +45,7 @@ export async function loadInputs(db: Db, job: Job, silent: boolean): Promise<Ren
   if (unrecorded.length) throw new BlockedError("missing_captures", `These scenes need a recording: ${list(unrecorded.map((x) => name(x.r)))}.`);
 
   const plan = readVideoPlan(b.video_plan);
-  const brief = { voiceId: b.voice_id, customerVoiceId: plan.customerVoiceId, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(b.pronunciations) };
+  const brief = { voiceId: b.voice_id, customerVoiceId: plan.customerVoiceId, sceneVoices: plan.sceneVoices, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(b.pronunciations) };
   const usable = segments.data.filter((s) => s.provider !== "fixture" || process.env.NODE_ENV !== "production");
   const voices = rows.map((r) => (silent || !r.narration.trim() ? null : usable.find((s) => s.scene_key === r.scene_key && voiceProblem(r, s, brief) === null)));
   if (!silent) {

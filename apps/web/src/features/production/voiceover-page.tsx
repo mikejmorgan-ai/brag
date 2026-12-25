@@ -5,7 +5,7 @@ import { StartJobButton } from "@/components/start-job-button";
 import { Blocked, buttonClass, EmptyState, Notice, PageHeader, StaleBadge, TextLink } from "@/components/ui";
 import type { ProjectView } from "@/lib/projects";
 import type { AppContext } from "@/lib/session";
-import { GenerateAll, VoicePicker } from "./client";
+import { GenerateAll, SceneVoice, VoicePicker } from "./client";
 import { loadCatalog, loadProduction, workerFor, type JobRow, type Production } from "./data";
 import { ApprovalNotice, isActive, JobState } from "./parts";
 import { seconds } from "@brag/contracts/rules";
@@ -16,7 +16,7 @@ const WHY: Record<Exclude<NarrationState, "none" | "current" | "missing">, strin
 };
 
 export async function VoiceoverPage({ ctx, project }: { ctx: AppContext; project: ProjectView }) {
-  const header = (actions?: React.ReactNode) => <PageHeader title="Voiceover" actions={actions}>Choose a voice, then generate narration for each scene. Your recordings are never changed.</PageHeader>;
+  const header = (actions?: React.ReactNode) => <PageHeader title="Voiceover" actions={actions}>Choose a voice, then generate narration for each scene. Any scene can use a different one. Your recordings are never changed.</PageHeader>;
   if (ctx.mode === "sample") return <>{header()}<EmptyState title="No narration yet">The sample workspace has no voice provider or worker, so there&apos;s no audio to show.</EmptyState></>;
   const [p, catalog] = await Promise.all([loadProduction(ctx, project), loadCatalog(ctx)]);
   if (!p.version || !p.scenes.length) return <>{header()}<EmptyState title="Write your script first" action={<Link className={buttonClass()} href={`/projects/${project.id}/storyboard`}>Go to the script</Link>}>Narration is generated from the approved script, one scene at a time.</EmptyState></>;
@@ -78,7 +78,8 @@ function SceneRow({ s, p, job, project, ready, online, voices }: { s: SceneState
         {s.misfit && <p className="mt-3 text-warn">{s.misfit} <TextLink href={`/projects/${project.id}/storyboard`}>Edit the narration</TextLink> or <TextLink href={`/projects/${project.id}/capture`}>trim or record again</TextLink>.</p>}
         {job && job.status !== "completed" && !(job.status === "canceled" && !stale) && <div className="mt-4"><JobState job={job} title="Narration" workerOnline={online} /></div>}
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          {p.version && <StartJobButton label={seg ? "Generate again" : "Generate"} variant="secondary" disabled={!ready || active} projectId={project.id} kind="synthesize_voice" payload={{ voiceId: p.brief.voiceId }} storyboardVersionId={p.version.id} sceneKey={s.key} />}
+          {p.version && <StartJobButton label={seg ? "Generate again" : "Generate"} variant="secondary" disabled={!ready || active} projectId={project.id} kind="synthesize_voice" payload={{ voiceId: p.brief.sceneVoices?.[s.key] || p.brief.voiceId }} storyboardVersionId={p.version.id} sceneKey={s.key} />}
+          {voices.length > 0 && <SceneVoice projectId={project.id} sceneKey={s.key} title={s.title} saved={p.brief.sceneVoices?.[s.key] ?? ""} voices={voices} />}
         </div>
       </>}
     </li>

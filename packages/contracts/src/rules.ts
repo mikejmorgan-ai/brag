@@ -3,7 +3,7 @@
  * mean different things on each side. No Node APIs: the browser bundle uses this file.
  */
 import type { ProjectBrief } from "./domain.ts";
-import { customerVoice, DISCLOSURE, isDialogue } from "./video.ts";
+import { customerVoice, DISCLOSURE, isDialogue, spokenScript } from "./video.ts";
 
 // Pronunciation -----------------------------------------------------------------------------
 
@@ -45,11 +45,11 @@ export type VoiceProblem = "missing" | "script_changed" | "voice_changed" | "pro
 export const voiceKey = (narration: string, voiceId: string, customerVoiceId = "") =>
   isDialogue(narration) ? `${voiceId}+${customerVoice(customerVoiceId, voiceId)}` : voiceId;
 /** Contract rule 5: current when the narration hash, exact spoken text and voices all match. */
-export function voiceProblem(scene: { narration: string; narration_hash: string }, segment: SegmentFacts | undefined, brief: Pick<ProjectBrief, "voiceId" | "pronunciations"> & { customerVoiceId?: string }): VoiceProblem | null {
+export function voiceProblem(scene: { narration: string; narration_hash: string }, segment: SegmentFacts | undefined, brief: Pick<ProjectBrief, "voiceId" | "pronunciations"> & { customerVoiceId?: string; sceneVoices?: Record<string, string> }): VoiceProblem | null {
   if (!segment) return "missing";
   if (segment.narration_hash !== scene.narration_hash) return "script_changed";
-  if (segment.voice_id !== voiceKey(scene.narration, brief.voiceId, brief.customerVoiceId)) return "voice_changed";
-  return segment.input_text === speak(scene.narration, brief.pronunciations).text ? null : "pronunciation_changed";
+  if (segment.voice_id !== voiceKey(scene.narration, brief.sceneVoices?.[segment.scene_key] || brief.voiceId, brief.customerVoiceId)) return "voice_changed";
+  return segment.input_text === speak(spokenScript(scene.narration), brief.pronunciations).text ? null : "pronunciation_changed";
 }
 
 // Timing ------------------------------------------------------------------------------------

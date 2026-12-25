@@ -59,7 +59,7 @@ export async function loadProduction(ctx: LiveContext, project: ProjectView) {
   const segments: SegmentRow[] = need(segRows).map((s) => ({ id: s.id, sceneKey: s.scene_key, narrationHash: s.narration_hash, inputText: s.input_text, voiceId: s.voice_id, provider: s.provider, artifactId: s.artifact_id,
     durationMs: s.duration_ms, hasTimings: s.alignment_source !== null, characters: s.characters, costUsd: s.estimated_cost_usd }));
   const plan = project.videoPlan;
-  const brief = { voiceId: project.brief.voiceId, customerVoiceId: plan.customerVoiceId, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(project.brief.pronunciations) };
+  const brief = { voiceId: project.brief.voiceId, customerVoiceId: plan.customerVoiceId, sceneVoices: plan.sceneVoices, pronunciations: projectBrief.shape.pronunciations.catch([]).parse(project.brief.pronunciations) };
   const scenes = sceneStates((v?.scenes ?? []).sort((a, b) => a.position - b.position).map((s) => ({ key: s.scene_key, position: s.position, title: s.title, narration: s.narration, captureHash: s.capture_hash, narrationHash: s.narration_hash, onScreenText: onScreen(s.spec) })), runs, segments, brief);
   const text = videoText({ title: v?.title ?? project.name, openingLine: kit?.opening_line, closingLine: kit?.closing_line, callToAction: plan.scenes.cta === "never" ? "" : project.brief.callToAction, applicationUrl: project.brief.applicationUrl, narrations: (v?.scenes ?? []).map((s) => s.narration) });
   const now = { contentHash: v?.content_hash ?? null, approved: v?.status === "approved", scenes, brand: kit && { id: kit.id, revision: kit.revision }, text };

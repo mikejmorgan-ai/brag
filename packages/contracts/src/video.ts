@@ -60,6 +60,8 @@ export const videoPlan = z.object({
   experience: z.enum(EXPERIENCE).default("familiar"),
   questions: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
   /** Empty means Brag picks a voice unlike the presenter's. */
+  /** A presenter voice chosen for one scene, by scene key. A scene without one uses the video's voice. */
+  sceneVoices: z.record(z.string().max(80), z.string().max(120)).default({}),
   customerVoiceId: line(120),
   story: story.prefault({}),
   scenes: choices.prefault({}),
@@ -93,10 +95,10 @@ export interface Turn { speaker: Speaker; text: string }
 const LABEL = /^[ \t]*(presenter|customer)[ \t]*:[ \t]*/i;
 export function turns(narration: string): Turn[] {
   const out: Turn[] = [];
-  let speaker: Speaker = "presenter";
   for (const row of narration.split(/\r?\n/)) {
     const label = LABEL.exec(row), text = row.replace(LABEL, "").trim();
-    if (label) speaker = label[1]!.toLowerCase() as Speaker;
+    // A line with no label is the presenter's.
+    const speaker = (label?.[1]!.toLowerCase() ?? "presenter") as Speaker;
     if (!text) continue;
     const last = out.at(-1);
     if (last && last.speaker === speaker) last.text += ` ${text}`; else out.push({ speaker, text });
@@ -107,3 +109,7 @@ export const isDialogue = (narration: string) => turns(narration).some((t) => t.
 /** The words that are actually said, without the labels. */
 export const spokenWords = (narration: string) => turns(narration).map((t) => t.text).join(" ");
 export const DISCLOSURE = "AI-generated demonstration with a simulated customer";
+
+/** What a single voice reads: a script with only "Presenter:" labels is spoken without them. */
+export const spokenScript = (narration: string) =>
+  !isDialogue(narration) && /^\s*presenter\s*:/im.test(narration) ? turns(narration).map((t) => t.text).join(" ") : narration;

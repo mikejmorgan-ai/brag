@@ -50,7 +50,7 @@ export function FormatPanel({ projectId, plan, leaveOut, requestKey, hasScript }
               <div className="mt-4">{area("leaveOut", "Never mention or show", leaveOut.join("\n"), "Features, pages, claims, competitors or names. One per line.")}</div>
             </details>
 
-            <label className="flex items-start gap-3"><input type="checkbox" name="rewrite" className="mt-1 size-4 shrink-0 accent-[#6ea8fe]" />
+            <label className="flex items-start gap-3"><input key={requestKey} type="checkbox" name="rewrite" className="mt-1 size-4 shrink-0 accent-[#6ea8fe]" />
               <span>{hasScript ? "Write the script again with these choices" : "Write the script now"}<span className="block text-sm text-muted">{hasScript ? "Your current script stays in the history." : "Uses your description and whatever Brag has read."}</span></span></label>
           </div>
         );

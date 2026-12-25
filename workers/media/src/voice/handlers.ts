@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BlockedError, JobError, customerVoice, isDialogue, projectBrief, readVideoPlan, type JobResult, type SpeechResult, type TtsProvider } from "@brag/contracts";
+import { BlockedError, JobError, customerVoice, isDialogue, projectBrief, readVideoPlan, spokenScript, type JobResult, type SpeechResult, type TtsProvider } from "@brag/contracts";
 import { saveArtifact, type JobContext } from "@brag/jobs";
 import { loudness, probe } from "../media/probe.ts";
 import { speak, voiceKey } from "@brag/contracts/rules";
@@ -55,7 +55,7 @@ export const previewVoiceHandler = (deps: VoiceDeps) => async (ctx: JobContext<"
 
 export const synthesizeVoiceHandler = (deps: VoiceDeps) => async (ctx: JobContext<"synthesize_voice">): Promise<JobResult<"synthesize_voice">> => {
   const provider = need(deps);
-  const { db, job, signal, log, payload: { voiceId } } = ctx;
+  const { db, job, signal, log } = ctx;
   if (!job.storyboard_version_id || !job.scene_key) throw new JobError("invalid_payload", "This job's settings are invalid.");
   const [scene, brief] = await Promise.all([
     db.from("scenes").select("title,narration,narration_hash,storyboard_versions!inner(status,project_id)").eq("storyboard_version_id", job.storyboard_version_id)
@@ -66,8 +66,9 @@ export const synthesizeVoiceHandler = (deps: VoiceDeps) => async (ctx: JobContex
   if (!s || !version || version.project_id !== job.project_id) throw new JobError("scene_missing", "That scene doesn't exist in this project.");
   if (version.status !== "approved") throw new JobError("storyboard_not_approved", "The script changed after this was requested. Approve it and try again.");
   if (!s.narration.trim()) throw new JobError("no_narration", "This scene has no narration to speak.");
-  const rules = pairs.parse(brief.data?.pronunciations), { text, spans } = speak(s.narration, rules);
-  const customerVoiceId = readVideoPlan(brief.data?.video_plan).customerVoiceId;
+  const plan = readVideoPlan(brief.data?.video_plan), customerVoiceId = plan.customerVoiceId;
+  const voiceId = plan.sceneVoices[job.scene_key] || ctx.payload.voiceId, written = spokenScript(s.narration);
+  const rules = pairs.parse(brief.data?.pronunciations), { text, spans } = speak(written, rules);
   await log("voice.requested", `Generating narration for "${s.title}" (${[...text].length} characters)`);
   let speech: SpeechResult, durationMs: number, alignment;
   if (isDialogue(s.narration)) {
@@ -77,7 +78,7 @@ export const synthesizeVoiceHandler = (deps: VoiceDeps) => async (ctx: JobContex
   } else {
     speech = await provider.synthesize({ text, voiceId, signal });
     durationMs = await measure(speech, signal);
-    alignment = mapToWritten(s.narration, text, spans, speech.alignment);
+    alignment = mapToWritten(written, text, spans, speech.alignment);
   }
   const voices = voiceKey(s.narration, voiceId, customerVoiceId);
   await log("voice.measured", `The narration is ${(durationMs / 1000).toFixed(1)} seconds long${alignment ? "" : ". The provider sent no usable word timings, so this scene can't have timed captions"}`, {}, alignment ? "info" : "warn");

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { estimateNarrationSeconds, sceneSpec, videoConcept, DURATION_LIMITS, spokenWords, turns, WORDS_PER_MINUTE, type SceneSpec, type Storyboard, type VideoConcept } from "@brag/contracts";
+import { estimateNarrationSeconds, sceneSpec, videoConcept, DURATION_LIMITS, isDialogue, spokenWords, turns, WORDS_PER_MINUTE, type SceneSpec, type Storyboard, type VideoConcept } from "@brag/contracts";
 import { authorizeAction } from "@brag/security";
 import { z } from "zod";
 import type { PlanContext } from "./context.ts";
@@ -166,7 +166,9 @@ export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: stri
     const key = randomUUID(), // With nothing read at all, one note about the whole outline says it better than one per scene.
       base = settleScene(s, ctx, source, ctx.brief.applicationUrl, key, flags, ctx.evidence.length > 0);
     if (s === close && cta && ctx.video?.scenes.cta !== "never" && ![base.narration, ...base.onScreenText].some((v) => v.toLowerCase().includes(cta.toLowerCase()))) {
-      base.narration = `${base.narration} ${/[.!?]$/.test(cta) ? cta : `${cta}.`}`.trim(); base.estimatedSeconds = sceneSeconds(base.narration);
+      const line = /[.!?]$/.test(cta) ? cta : `${cta}.`;
+      // In a conversation the presenter says it, never the customer whose turn happens to be last.
+      base.narration = (isDialogue(base.narration) ? `${base.narration}\nPresenter: ${line}` : `${base.narration} ${line}`).trim(); base.estimatedSeconds = sceneSeconds(base.narration);
     }
     // A payoff shows a result by definition, so the founder always confirms it.
     return sceneSpec.parse({ ...base, sceneKey: key, mode: "guided", claimsOutcome: base.claimsOutcome || s.role === "payoff" });
