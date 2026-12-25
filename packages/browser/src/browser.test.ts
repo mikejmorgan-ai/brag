@@ -1,7 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startDemoApp } from "@brag/demo-app";
-import { browserEnv, elementFacts, openSession, resolveOne, type BrowserSession } from "./index.ts";
+import { browserEnv, checkBrowserEnv, elementFacts, openSession, resolveOne, type BrowserSession } from "./index.ts";
 
 let app: Awaited<ReturnType<typeof startDemoApp>>, s: BrowserSession;
 beforeAll(async () => {
@@ -11,27 +10,17 @@ beforeAll(async () => {
 });
 afterAll(async () => { await s?.close(); await app.close(); delete process.env.BRAG_FIXTURE_ORIGIN; delete process.env.BRAG_TEST_SECRET; });
 
-/** Every process started under this one, with the environment it was given (Linux only). */
-function descendants(): { command: string; env: string }[] {
-  const all = readdirSync("/proc").filter((d) => /^\d+$/.test(d)).flatMap((pid) => {
-    try {
-      const parent = Number(/^PPid:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1]);
-      return [{ pid: Number(pid), parent, command: readFileSync(`/proc/${pid}/cmdline`, "utf8"), env: readFileSync(`/proc/${pid}/environ`, "utf8") }];
-    } catch { return []; } // It exited, or isn't ours to read.
-  });
-  const mine = new Set([process.pid]);
-  for (let grew = true; grew; ) { grew = false; for (const p of all) if (mine.has(p.parent) && !mine.has(p.pid)) { mine.add(p.pid); grew = true; } }
-  return all.filter((p) => p.pid !== process.pid && mine.has(p.pid));
-}
-
 describe("browser session against the fixture app", () => {
   it("passes on only what Chromium needs from the environment", () => {
     expect(browserEnv({ PATH: "/bin", HOME: "/home/x", SUPABASE_SECRET_KEY: "s", ELEVENLABS_API_KEY: "e", ANTHROPIC_API_KEY: "a" })).toEqual({ PATH: "/bin", HOME: "/home/x" });
   });
-  it.runIf(process.platform === "linux")("starts Chromium without the worker's secrets", () => {
-    const chrome = descendants().filter((p) => /chrom|headless_shell/.test(p.command));
-    expect(chrome.length).toBeGreaterThan(0);
-    for (const p of chrome) expect(p.env).not.toContain("sentinel-secret");
+  it.runIf(process.platform === "linux")("starts Chromium without the worker's secrets, and can tell", async () => {
+    const r = await checkBrowserEnv({ BRAG_TEST_SECRET: "sentinel-secret", PATH: process.env.PATH });
+    expect(r.processes).toBeGreaterThan(0);
+    expect(r.leaked).toEqual([]);
+    expect(r.names).not.toContain("BRAG_TEST_SECRET");
+    // A value Chromium does hold is reported by name, so a clean result means something.
+    expect((await checkBrowserEnv({ FAKE_TOKEN: process.env.PATH })).leaked).toEqual(["FAKE_TOKEN"]);
   });
   it("loads the authorized app and refuses to pick among matches", async () => {
     await s.page.goto(`${app.origin}/team`);
