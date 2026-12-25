@@ -26,6 +26,11 @@ test("create, edit and reopen a project; other tenants can't open it", async ({ 
   await shot(page, "brand");
 
   await page.goto("/projects/new");
+  await page.getByText("Let your AI gather this for you").click();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("4. SCRIPT AND RECORDING GUIDE");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Enter your app's web address")).toBeVisible();
   await page.getByLabel("Your app's web address").fill("http://169.254.169.254/latest");
