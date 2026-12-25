@@ -210,9 +210,11 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
   await expect(scene(page, 1).getByLabel("Narration")).toHaveValue(kept);
 
   // Feedback on the whole script, all in one box.
-  await page.getByLabel("Your feedback on the script").fill("Where did it start?");
-  await page.getByRole("button", { name: "Rewrite the script" }).click();
+  await page.getByLabel("Message to Brag").fill("Where did it start?");
+  await page.getByRole("button", { name: "Send" , exact: true }).click();
   await expect(scene(page, 1).getByLabel("Narration")).toHaveValue("Where did it start?", { timeout: 30_000 });
+  await expect(page.getByRole("list", { name: "Conversation" })).toContainText("I made that change to the first scene.");
+  await expect(page.getByRole("heading", { name: "Storyboard" })).toBeVisible();
   await scene(page, 1).getByLabel("Narration").fill(kept);
   await save(page).click(); await expect(page.getByText("Saved as version 6")).toBeVisible();
 

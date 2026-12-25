@@ -42,14 +42,16 @@ Task: rewrite one scene of an existing outline. <current_scene> is the scene, <o
 
 export const REVISE_RULES = `${RULES}
 
-Task: apply the founder's feedback to the whole script. <current_script> numbers each scene. <founder_feedback> is what to change, often dictated.
+Task: you're talking with the founder about their video. <current_script> numbers each scene. <founder_feedback> is their newest message, often dictated: a change to make, a question, or both. <conversation_so_far> is what was said before, so you know what "that" or "the same" refers to. Apply only the newest message.
+- reply: one to three short, plain sentences to the founder. Say what you changed, or answer their question. The rules under "What you may say" apply to it too. If you changed nothing, say so and why.
+- A question or a comment with nothing to change returns every scene exactly as it was.
 - Return every scene that should be in the result, in order. position is the scene's number in current_script, or null for a scene the founder asked you to add. Leave a scene out only if they asked you to remove it.
 - A scene the feedback doesn't touch comes back with every field exactly as it was.
 - Where the founder gives exact words for narration, a step or a label, copy them character for character. Their own exact words win over the style and address rules above.
 - Follow limits they set for all scenes, such as keeping the order, keeping a label, the length, or words not to use.`;
 
-export function reviseInput(ctx: PlanContext, scenes: SceneSpec[], feedback: string): string {
-  return [shared(ctx), section("current_script", scenes.map((s, i) => ({
+export function reviseInput(ctx: PlanContext, scenes: SceneSpec[], feedback: string, earlier: { founder: string; you: string }[] = []): string {
+  return [shared(ctx), ...(earlier.length ? [section("conversation_so_far", earlier)] : []), section("current_script", scenes.map((s, i) => ({
     position: i + 1, title: s.title, goal: s.goal, startUrl: s.start.url, steps: s.steps, narration: s.narration, onScreenText: s.onScreenText, claimsOutcome: s.claimsOutcome,
   }))), section("founder_feedback", feedback), section("length", { seconds: ctx.brief.durationSeconds })].join("\n\n");
 }
