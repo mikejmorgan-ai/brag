@@ -133,7 +133,7 @@ export const checkScene = (d: SceneDraft, ctx: PlanContext, current: SceneSpec, 
   sceneProblems(d, ctx, sourceText(ctx, `${current.title}\n${current.goal}\n${current.narration}\n${current.onScreenText.join("\n")}\n${current.steps.join("\n")}\n${instruction}`), current.start.url);
 
 /** Turns a draft into a scene. What can't be backed up is taken out and flagged. */
-function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: string, sceneKey: string, flags: Flag[]) {
+function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: string, sceneKey: string, flags: Flag[], backingNote = true) {
   const flag = (t: string) => flags.push({ sceneKey, text: t.slice(0, 500) });
   const clean = (v: string) => sentences(v).filter((x) => { const why = unsupported(x, ctx, source); if (why) flag(`Brag took out "${x.slice(0, 200)}" because ${why}.`); return !why; }).join(" ");
   const keep = (list: string[]) => list.map((x) => x.trim()).filter((x) => x && clean(x) !== "");
@@ -143,7 +143,7 @@ function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: 
   if (startProblem(s.startUrl, ctx, fallback)) flag("The suggested start address was outside your app, so this scene starts at your app's address.");
   else { url = s.startUrl; if (url !== fallback && !ctx.pages.some((p) => p.url.split("#")[0] === url.split("#")[0])) flag("Brag hasn't seen this start address. Open it to check that it's right."); }
   for (const c of s.unsupportedClaims) if (c.trim()) flag(`Not backed by anything Brag saw: ${c.trim()}`);
-  if (!cited.some((e) => e.status !== "inferred")) flag(cited.length ? "This scene rests on a guess from the page's labels. Try the steps before you record." : "Nothing Brag saw backs this scene. Check that your app really does this.");
+  if (backingNote && !cited.some((e) => e.status !== "inferred")) flag(cited.length ? "This scene rests on a guess from the page's labels. Try the steps before you record." : "Nothing Brag saw backs this scene. Check that your app really does this.");
   const no = excluded([narration, s.title, ...s.onScreenText, ...steps].join("\n"), ctx); if (no) flag(`This scene mentions "${no}", which your brief leaves out.`);
   const risky = steps.find((x) => RISKY_STEP.test(x)); if (risky) flag(`"${risky}" may change real data or reach real people. Use a test account when you record.`);
   return {
@@ -152,14 +152,15 @@ function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: 
   };
 }
 
-export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: string, cta: string): { board: Storyboard; flags: Flag[] } | { missing: string[] } {
+export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: string | null, cta: string): { board: Storyboard; flags: Flag[] } | { missing: string[] } {
   const missing = structure(d);
   if (missing.length) return { missing };
   const source = sourceText(ctx), flags: Flag[] = [];
   const hook = d.scenes.find((s) => s.role === "hook")!, close = d.scenes.findLast((s) => s.role === "cta")!;
   const ordered = [hook, ...d.scenes.filter((s) => s !== hook && s !== close), close];
   const scenes = ordered.map((s) => {
-    const key = randomUUID(), base = settleScene(s, ctx, source, ctx.brief.applicationUrl, key, flags);
+    const key = randomUUID(), // With nothing read at all, one note about the whole outline says it better than one per scene.
+      base = settleScene(s, ctx, source, ctx.brief.applicationUrl, key, flags, ctx.evidence.length > 0);
     if (s === close && cta && ![base.narration, ...base.onScreenText].some((v) => v.toLowerCase().includes(cta.toLowerCase()))) {
       base.narration = `${base.narration} ${/[.!?]$/.test(cta) ? cta : `${cta}.`}`.trim(); base.estimatedSeconds = sceneSeconds(base.narration);
     }
@@ -168,6 +169,7 @@ export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: stri
   });
   const seconds = Math.round(scenes.reduce((n, s) => n + s.estimatedSeconds, 0)), want = ctx.brief.durationSeconds;
   if (seconds < want * 0.6 || seconds > want * 1.2) flags.push({ sceneKey: null, text: `This script takes about ${seconds} seconds to say. Your brief asks for ${want}.` });
+  if (!ctx.evidence.length) flags.push({ sceneKey: null, text: "Brag wrote this from your description only, without reading your app. Check that each step matches what you see." });
   const title = unsupported(d.title, ctx, source) ? ctx.projectName : d.title;
   return { board: { title, conceptId, scenes }, flags };
 }

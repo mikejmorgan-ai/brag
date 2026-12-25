@@ -126,7 +126,7 @@ export async function saveProject(id: string | null, _: unknown, form: FormData)
   // A script in the founder's AI answer becomes the first draft, so there's something to approve right away.
   const board = imported && importedOutline(name, brief.data, imported);
   if (board && !(await ctx.db.rpc("save_storyboard_version", { p_project_id: newId, p_parent_id: null as unknown as string, p_storyboard: board })).error) redirect(`/projects/${newId}/storyboard`);
-  redirect(`/projects/${newId}`);
+  redirect(`/projects/${newId}/map`);
 }
 export async function setArchived(id: string, archived: boolean): Promise<void> {
   const ctx = await getContext();

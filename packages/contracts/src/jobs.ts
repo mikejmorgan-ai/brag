@@ -8,7 +8,8 @@ export type JobStatus = (typeof JOB_STATUSES)[number];
 export const jobPayloads = {
   explore: z.object({ connectionId: uuid, limits: explorationLimits }),
   plan_concepts: z.object({}),
-  draft_storyboard: z.object({ conceptId: uuid, parentVersionId: uuid.nullable() }),
+  /** No concept means drafting straight from the brief, plus whatever Brag has read. */
+  draft_storyboard: z.object({ conceptId: uuid.nullable(), parentVersionId: uuid.nullable() }),
   regenerate_scene: z.object({ parentVersionId: uuid, sceneKey: uuid, instruction: z.string().max(500).default("") }),
   rehearse_scene: z.object({}),
   capture_scene: z.object({}),

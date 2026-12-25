@@ -25,7 +25,7 @@ export function BriefForm({ project, brandKits, draft, brand }: { project: { id:
             <div className="space-y-6">
               {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? brand?.website ?? "", { type: "url", placeholder: "app.example.com" })}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}
-              {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms" })}
+              {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms", hint: "Brag writes in words they'd use. Say if they're experts or new to this." })}
               <Vision vision={b?.vision ?? ""} surpriseMe={b?.surpriseMe ?? false} error={e.vision} />
               <input type="hidden" name="sourceBrief" value={b?.sourceBrief ?? ""} />
               {draft?.newBrandKit && <label className="flex items-start gap-3"><input type="checkbox" name="createBrandKit" value="on" defaultChecked className="mt-1.5" /><span>Also create the brand <b>{draft.newBrandKit}</b> from your AI&apos;s answer<span className="block text-sm text-muted">Used if no other brand is picked under More options.</span></span></label>}

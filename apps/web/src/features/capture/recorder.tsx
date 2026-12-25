@@ -90,7 +90,7 @@ export function Recorder({ scene, projectId, workspaceId, versionId, retake }: {
   const panel = live && <CuePanel state={state} scene={scene} onStep={(by) => r.step(by, scene.steps.length)} onStop={() => void r.stop("button")} onCancel={r.cancel} />;
 
   return (
-    <section aria-labelledby="recorder-title" className="panel p-6">
+    <section aria-labelledby="recorder-title" className="panel p-6" data-busy={state.phase !== "idle" || undefined}>
       <h2 id="recorder-title" className="mb-4 text-xl font-semibold">{retake ? "Record again" : "Record this scene"}</h2>
       {cues && createPortal(<main className="min-h-dvh bg-ink p-5">{panel || <><h1 className="text-lg font-semibold">{scene.title}</h1><ol className="mt-3 list-decimal space-y-1.5 pl-5">{scene.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><p className="mt-4 text-sm text-muted">Go back to Brag to start. Your cues will follow here.</p></>}</main>, cues.window.document.body)}
 

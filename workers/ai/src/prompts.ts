@@ -17,7 +17,9 @@ What you may say:
 - Never mention web addresses in text people hear or read. Never bring up anything in the brief's featuresExclude list.
 - If something important can't be backed up, leave it out and list it as missing or unsupported.
 
-Style: plain American English, warm and confident, like a founder showing a friend. Every sentence earns its place: aim for four to ten words, active verbs, contractions. Lead with what the viewer gets. Never read out what's obvious on screen, and never open with "In this video", "Here we", "Now we" or "Simply". Talk to the viewer about their task, not about features. No filler and no hype. Match the brief's tone.`;
+Style: plain American English, warm and confident, like a founder showing a friend. Every sentence earns its place: aim for four to ten words, active verbs, contractions. Lead with what the viewer gets. Never read out what's obvious on screen, and never open with "In this video", "Here we", "Now we" or "Simply". Talk to the viewer about their task, not about features. No filler and no hype. Match the brief's tone.
+
+Vocabulary: write for the brief's audience. Judge their education and how well they know the subject from audience (and company_brief), then use the words they'd use themselves. Keep the field's terms when they already know them, and explain or avoid the ones they don't. When the audience is unclear, use plain everyday words a 13-year-old would follow.`;
 
 export const CONCEPT_RULES = `${RULES}
 
@@ -25,7 +27,7 @@ Task: propose three different video concepts, or fewer if the findings can't sup
 
 export const OUTLINE_RULES = `${RULES}
 
-Task: write the outline and script for the chosen concept.
+Task: write the outline and script for the chosen concept. With no chosen_concept, build the story yourself from the brief and founder_vision.
 - The first scene has the role "hook": the viewer's problem and what they're about to see, within about five seconds. The last scene has the role "cta" and says the call to action. Before it, one scene has the role "payoff" and shows the result on screen. Scenes in between have the role "step".
 - Follow one workflow in order. Each scene starts where the last one ended, or gives a page to open.
 - steps: one visible action each, as an instruction to the person recording. Name buttons and fields exactly as the findings do. Every scene has at least one step, even if it's only "Rest on the contacts list".
@@ -53,9 +55,10 @@ function shared(ctx: PlanContext): string {
   ].join("\n\n");
 }
 export const conceptInput = (ctx: PlanContext) => shared(ctx);
-export function outlineInput(ctx: PlanContext, concept: VideoConcept): string {
-  const { evidenceIds, ...rest } = concept, want = targetWords(ctx.brief.durationSeconds);
-  return [shared(ctx), section("chosen_concept", { ...rest, evidence: ctx.evidence.filter((e) => evidenceIds.includes(e.id)).map((e) => e.alias) }),
+const chosen = (ctx: PlanContext, { evidenceIds, ...rest }: VideoConcept) => section("chosen_concept", { ...rest, evidence: ctx.evidence.filter((e) => evidenceIds.includes(e.id)).map((e) => e.alias) });
+export function outlineInput(ctx: PlanContext, concept: VideoConcept | null): string {
+  const want = targetWords(ctx.brief.durationSeconds);
+  return [shared(ctx), ...(concept ? [chosen(ctx, concept)] : []),
     section("length", { seconds: ctx.brief.durationSeconds, wordsPerMinute: WORDS_PER_MINUTE, totalNarrationWords: { atLeast: Math.round(want * 0.7), atMost: want } })].join("\n\n");
 }
 export function sceneInput(ctx: PlanContext, scene: SceneSpec, others: { position: number; title: string; narration: string }[], position: number, instruction: string): string {

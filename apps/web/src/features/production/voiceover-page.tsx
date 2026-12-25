@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoAdvance } from "@/components/auto-advance";
 import { BLOCKED_REASONS, type BlockedCode } from "@brag/contracts";
 import { StartJobButton } from "@/components/start-job-button";
 import { Blocked, buttonClass, EmptyState, Notice, PageHeader, StaleBadge, TextLink } from "@/components/ui";
@@ -28,6 +29,7 @@ export async function VoiceoverPage({ ctx, project }: { ctx: AppContext; project
   const narrated = p.scenes.filter((s) => s.narrationState === "current").length, spoken = p.scenes.filter((s) => s.narrationState !== "none").length;
   return (
     <>
+      <AutoAdvance key={project.id} done={p.version.approved && spoken > 0 && narrated === spoken} to={`/projects/${project.id}/review`} />
       {header(ready && needed.length > 0 && <GenerateAll projectId={project.id} versionId={p.version.id} voiceId={p.brief.voiceId} scenes={needed.map((s) => s.key)} label={`Generate ${needed.length} ${needed.length === 1 ? "scene" : "scenes"}`} />)}
       {!p.version.approved && <ApprovalNotice projectId={project.id} what="Narration can only be generated from an approved script." />}
       {worker.unavailable && <div className="mb-8"><Blocked code={worker.unavailable as BlockedCode} /></div>}

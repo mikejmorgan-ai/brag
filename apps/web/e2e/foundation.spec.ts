@@ -35,6 +35,8 @@ test("create, edit and reopen a project; other tenants can't open it", async ({ 
   await page.getByLabel("Who is it for?").fill("Studio owners");
   await shot(page, "new");
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await page.goto(page.url().replace(/\/map$/, ""));
   await expect(page.getByRole("heading", { name: "northline.com" })).toBeVisible();
   await page.getByText("More options").click();
   await page.getByLabel("Brand", { exact: true }).selectOption({ label: "Northline" });
