@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { BLOCKED_REASONS, type BlockedCode, type EvidenceStatus, type JobStatus } from "@brag/contracts";
+import { type BlockedCode, type EvidenceStatus, type JobStatus } from "@brag/contracts";
+import { isOurs, plainReason } from "@/lib/plain";
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
 const BUTTON = {
@@ -32,7 +33,7 @@ export function Notice({ tone, title, children }: { tone: "blocked" | "error" | 
 }
 /** A real missing dependency. Never shown as progress. */
 export function Blocked({ code, children }: { code: BlockedCode; children?: ReactNode }) {
-  return <Notice tone="blocked" title="Blocked"><p>{BLOCKED_REASONS[code]}</p>{children}</Notice>;
+  return <Notice tone="blocked" title={isOurs(code) ? "Not available right now" : "Blocked"}><p>{plainReason(code)}</p>{children}</Notice>;
 }
 
 const chip = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[0.8125rem] font-medium";
@@ -47,7 +48,7 @@ export function EvidenceBadge({ status }: { status: EvidenceStatus }) {
   return <span className={cx(chip, c)} title={title}>{label}</span>;
 }
 const JOB: Record<JobStatus, [string, string]> = {
-  queued: ["Queued", "border-line-strong text-muted"], running: ["Running", "border-accent/60 text-[#9dbbff]"], awaiting_approval: ["Needs approval", "border-warn/50 text-warn"],
+  queued: ["Waiting", "border-line-strong text-muted"], running: ["Running", "border-accent/60 text-[#9dbbff]"], awaiting_approval: ["Needs approval", "border-warn/50 text-warn"],
   blocked: ["Blocked", "border-warn/50 text-warn"], failed: ["Failed", "border-bad/50 text-bad"], canceled: ["Canceled", "border-line-strong text-muted"], completed: ["Completed", "border-ok/50 text-ok"],
 };
 export function JobBadge({ status }: { status: JobStatus }) { const [l, c] = JOB[status]; return <span className={cx(chip, c)}>{l}</span>; }

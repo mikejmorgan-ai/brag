@@ -224,7 +224,7 @@ const jobRequest = z.object({
 /** The only way the app starts work. Runs happen in workers, never in a web request. */
 export async function startJob(input: z.input<typeof jobRequest>): Promise<ActionResult<{ jobId: string }>> {
   const ctx = await getContext();
-  if (ctx.mode === "sample") return fail("The sample workspace can't run jobs. Connect Supabase and a worker first.");
+  if (ctx.mode === "sample") return fail("The sample workspace can't do this.");
   const r = jobRequest.safeParse(input);
   if (!r.success) return invalid(r.error);
   const payload = jobPayloads[r.data.kind].safeParse(r.data.payload);

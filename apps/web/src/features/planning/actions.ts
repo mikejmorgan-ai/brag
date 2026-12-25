@@ -2,12 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { explorationLimits, storyboard, type Storyboard } from "@brag/contracts";
-import { authorizeAction, DestinationError, parseApplicationUrl } from "@brag/security";
+import { authorizeAction, DestinationError, fetchPublic, parseApplicationUrl } from "@brag/security";
 import { startJob } from "@/app/actions";
 import { getProject } from "@/lib/projects";
 import { dbError, fail, ok, SAMPLE_READ_ONLY, type ActionResult } from "@/lib/result";
 import { getContext, type LiveContext } from "@/lib/session";
 import { loadVersion, type OutlineVersion } from "./data";
+import { findLinks, MAX_LINKS, pageText, type ReferenceLink } from "./links";
 import { checkOutline, outside } from "./outline";
 
 const refresh = (projectId: string) => revalidatePath(`/projects/${projectId}`, "layout");
@@ -49,7 +50,34 @@ export async function startAssessment(projectId: string, _: unknown, form: FormD
   }
   const job = await startJob({ projectId: id, kind: "explore", idempotencyKey: key.data, payload: { connectionId: connection, limits: explorationLimits.parse({}) } });
   refresh(id);
-  return job.ok ? ok(null, "Added to the queue") : job;
+  return job.ok ? ok(null, "Request sent") : job;
+}
+
+/** Reads the pasted public pages now, so no worker is needed. Page text is stored as material for the script, never as instructions. */
+export async function saveLinks(projectId: string, _: unknown, form: FormData): Promise<ActionResult> {
+  const ctx = await getContext();
+  if (ctx.mode === "sample") return fail(SAMPLE_READ_ONLY);
+  const { id } = await getProject(ctx, projectId);
+  const marketing = String(form.get("marketingUrl") ?? "").slice(0, 2000), rest = String(form.get("helpfulLinks") ?? "").slice(0, 10_000);
+  const first = findLinks(marketing), more = findLinks(rest);
+  const problem = (typed: string, found: { links: string[]; refused: string[] }) =>
+    found.refused.length ? `Brag can't open ${found.refused[0]}. Use a public page without a key or code in the address.` : typed.trim() && !found.links.length ? "There's no web address in this." : null;
+  const fields = Object.fromEntries([["marketingUrl", problem(marketing, first)], ["helpfulLinks", problem(rest, more)]].filter(([, v]) => v)) as Record<string, string>;
+  if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
+  const wanted = [...new Set([...first.links, ...more.links])];
+  if (wanted.length > MAX_LINKS) return fail("Check the highlighted fields.", { helpfulLinks: `Paste up to ${MAX_LINKS} links.` });
+  const read = await Promise.all(wanted.map(async (url, i): Promise<ReferenceLink> => {
+    const kind = i === 0 && first.links.length ? "marketing" : "link";
+    try {
+      const page = await fetchPublic(url);
+      return { url, kind, ...(page.status === 200 ? pageText(new TextDecoder().decode(page.body), page.type) : { title: "", text: "" }) };
+    } catch { return { url, kind, title: "", text: "" }; }
+  }));
+  const { error } = await ctx.db.from("project_briefs").update({ reference_links: read }).eq("project_id", id);
+  if (error) return dbError(error);
+  refresh(id);
+  const got = read.filter((l) => l.text).length;
+  return ok(null, !read.length ? "Links removed" : `Read ${got} of ${read.length} ${read.length === 1 ? "link" : "links"}`);
 }
 
 export type SaveResult = ActionResult<OutlineVersion> | { ok: false; error: string; fields?: undefined; conflict: { id: string; version: number } };

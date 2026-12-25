@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { pageObservation, sceneSpec, videoConcept, BLOCKED_REASONS, WORKER_KINDS, type BlockedCode, type EvidenceStatus, type JobKind, type JobStatus, type PageObservation, type Storyboard, type VideoConcept } from "@brag/contracts";
 import { getWorkers, type WorkerState } from "@/lib/projects";
+import { toLinks, type ReferenceLink } from "./links";
 import type { AppContext, LiveContext } from "@/lib/session";
 
 export interface JobView { id: string; kind: JobKind; status: JobStatus; blockedCode: string | null; createdAt: string; finishedAt: string | null }
@@ -23,24 +24,25 @@ export interface PageView { id: string; url: string; path: string; title: string
 export interface Assessment { finishedAt: string; stoppedBy: string; pages: PageView[]; workflows: { id: string; name: string; steps: string[]; prerequisites: string[]; status: EvidenceStatus }[] }
 export interface MapData {
   connection: { baseUrl: string; dependencyOrigins: string[]; status: string; detail: string | null; blockedCode: string | null } | null;
-  job: JobView | null; result: Assessment | null; worker: Readiness; hasOutline: boolean;
+  job: JobView | null; result: Assessment | null; worker: Readiness; hasOutline: boolean; links: ReferenceLink[];
   /** One per rendered form, so a repeated submit returns the same job. */
   requestKey: string;
 }
 
 export async function loadMap(ctx: AppContext, projectId: string): Promise<MapData> {
   const requestKey = randomUUID();
-  if (ctx.mode === "sample") return { connection: null, job: null, result: null, worker: { online: false, blocked: null }, hasOutline: false, requestKey };
+  if (ctx.mode === "sample") return { connection: null, job: null, result: null, worker: { online: false, blocked: null }, hasOutline: false, links: [], requestKey };
   const { db } = ctx, explore = () => db.from("jobs").select(`${JOB},result`).eq("project_id", projectId).eq("kind", "explore").order("created_at", { ascending: false }).limit(1);
-  const [connection, latest, done, workers, outline] = await Promise.all([
+  const [connection, latest, done, workers, outline, brief] = await Promise.all([
     db.from("application_connections").select("base_url,dependency_origins,status,status_detail,blocked_code").eq("project_id", projectId).maybeSingle(),
     explore().maybeSingle(), explore().eq("status", "completed").maybeSingle(), getWorkers(ctx),
     db.from("storyboard_versions").select("id", { count: "exact", head: true }).eq("project_id", projectId),
+    ctx.db.from("project_briefs").select("reference_links").eq("project_id", projectId).maybeSingle(),
   ]);
   for (const r of [connection, latest, done, outline]) if (r.error) throw new Error(r.error.message);
   const c = connection.data;
   return {
-    requestKey, worker: readiness(workers, "explore"), hasOutline: !!outline.count, job: latest.data ? toJob(latest.data) : null, result: done.data ? await loadResult(ctx, done.data) : null,
+    requestKey, links: toLinks(brief.data?.reference_links), worker: readiness(workers, "explore"), hasOutline: !!outline.count, job: latest.data ? toJob(latest.data) : null, result: done.data ? await loadResult(ctx, done.data) : null,
     connection: c && { baseUrl: c.base_url, dependencyOrigins: c.dependency_origins, status: c.status, detail: c.status_detail, blockedCode: c.blocked_code },
   };
 }

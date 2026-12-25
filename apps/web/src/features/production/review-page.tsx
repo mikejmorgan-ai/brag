@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { BLOCKED_REASONS, type BlockedCode } from "@brag/contracts";
 import { withdrawFunding } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { buttonClass, EmptyState, Notice, PageHeader, StaleBadge, TextLink } from "@/components/ui";
+import { plainReason } from "@/lib/plain";
 import type { ProjectView } from "@/lib/projects";
 import type { AppContext, LiveContext } from "@/lib/session";
 import { FundingForm, Player, RenderControls } from "./client";
@@ -32,9 +32,9 @@ export async function ReviewPage({ ctx, project, chosen }: { ctx: AppContext; pr
 
       <section aria-labelledby="render-heading" className="panel mb-10 p-6">
         <h2 id="render-heading" className="mb-4 text-xl font-semibold">{p.renders.length ? "Make another version" : "Render your video"}</h2>
-        {p.version.approved ? <RenderControls projectId={project.id} versionId={p.version.id} voiced={plan(false)} silent={plan(true)} unavailable={worker.unavailable && (BLOCKED_REASONS[worker.unavailable as BlockedCode] ?? "Rendering isn't available right now.")}
+        {p.version.approved ? <RenderControls projectId={project.id} versionId={p.version.id} voiced={plan(false)} silent={plan(true)} unavailable={worker.unavailable && plainReason(worker.unavailable)}
           active={isActive(job)} again={p.renders.length > 0} hasNarration={p.scenes.some((s) => s.narrationState !== "none")} /> : <p className="text-muted">Approve the script to see what else is needed.</p>}
-        {!worker.unavailable && worker.online === 0 && <p className="mt-4 text-warn">No render worker is online. A render you start will wait in the queue.</p>}
+        {!worker.unavailable && worker.online === 0 && <p className="mt-4 text-warn">Videos are taking longer than usual right now. You can start one and come back later.</p>}
         {job && job.status !== "completed" && <div className="mt-6"><JobState job={job} title="Render" workerOnline={worker.online > 0} /></div>}
       </section>
 

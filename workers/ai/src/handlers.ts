@@ -2,8 +2,8 @@ import { BlockedError, JobError, sceneSpec, storyboard, type LlmProvider, type S
 import type { Handlers, JobContext } from "@brag/jobs";
 import { z } from "zod";
 import { loadConcept, loadContext } from "./context.ts";
-import { checkConcepts, checkOutline, checkScene, conceptsDraft, outlineDraft, sceneDraft, settleConcepts, settleOutline, settleRewrite, type Flag } from "./plan.ts";
-import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, SCENE_RULES, sceneInput } from "./prompts.ts";
+import { checkRevision, revisionDraft, settleRevision, checkConcepts, checkOutline, checkScene, conceptsDraft, outlineDraft, sceneDraft, settleConcepts, settleOutline, settleRewrite, type Flag } from "./plan.ts";
+import { CONCEPT_RULES, conceptInput, OUTLINE_RULES, outlineInput, repairInput, REVISE_RULES, reviseInput, SCENE_RULES, sceneInput } from "./prompts.ts";
 import { InvalidOutputError } from "./providers/http.ts";
 
 const unusable = () => new JobError("invalid_output", "The AI provider's answer couldn't be used, even after one correction. Try again, or write the outline yourself.");
@@ -64,15 +64,17 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
     },
 
     async draft_storyboard(ctx) {
-      const { conceptId, parentVersionId } = ctx.payload, provider = getProvider();
+      const { conceptId, parentVersionId, fromProjectId } = ctx.payload, provider = getProvider();
       const done = await checkParent(ctx, parentVersionId);
       if (done) return { storyboardVersionId: done };
-      const [plan, concept] = await Promise.all([loadContext(ctx.db, ctx.job, conceptId ? "evidence" : "anything"), conceptId ? loadConcept(ctx.db, ctx.job, conceptId) : null]);
+      const [plan, concept] = await Promise.all([loadContext(ctx.db, ctx.job, conceptId ? "evidence" : "anything", fromProjectId), conceptId ? loadConcept(ctx.db, ctx.job, conceptId) : null]);
       if (!plan.origins.includes(new URL(plan.brief.applicationUrl || "invalid:").origin)) throw new BlockedError("origin_not_authorized");
       const draft = await generateChecked(provider, ctx, { schema: outlineDraft, schemaName: "outline", system: OUTLINE_RULES, input: outlineInput(plan, concept), check: (d) => checkOutline(d, plan) });
       const settled = settleOutline(draft, plan, conceptId, plan.brief.callToAction || concept?.cta || "");
       if ("missing" in settled) throw unusable();
-      return save(ctx, parentVersionId, settled.board, settled.flags);
+      // Another project's findings can inform the words, but a saved script may only cite its own.
+      const board = fromProjectId ? { ...settled.board, scenes: settled.board.scenes.map((s) => ({ ...s, evidenceIds: [] })) } : settled.board;
+      return save(ctx, parentVersionId, board, settled.flags);
     },
 
     async regenerate_scene(ctx) {
@@ -85,7 +87,17 @@ export function createHandlers(getProvider: () => LlmProvider): Handlers {
       ]);
       const parsed = version.data && z.array(sceneSpec).safeParse([...version.data.scenes].sort((a, b) => a.position - b.position).map((s) => s.spec));
       if (!version.data || !parsed?.success) throw new JobError("read_failed", "The outline couldn't be read.", true);
-      const scenes = parsed.data, i = scenes.findIndex((s) => s.sceneKey === sceneKey), current = scenes[i];
+      const scenes = parsed.data;
+      if (!sceneKey) {
+        const draft = await generateChecked(provider, ctx, { schema: revisionDraft, schemaName: "revision", system: REVISE_RULES, input: reviseInput(plan, scenes, instruction), check: (d) => checkRevision(d, scenes) });
+        const revised = settleRevision(draft, plan, scenes, instruction);
+        const found = [...new Set(revised.scenes.flatMap((s) => s.evidenceIds))];
+        const kept = new Set(found.length ? (await db.from("application_findings").select("id").eq("project_id", job.project_id).in("id", found)).data?.map((r) => r.id) : []);
+        const result = await save(ctx, parentVersionId, { title: version.data.title, conceptId: version.data.concept_id, scenes: revised.scenes.map((s) => ({ ...s, evidenceIds: s.evidenceIds.filter((e) => kept.has(e)) })) }, revised.flags);
+        if (result.storyboardVersionId === parentVersionId) await log("plan.unchanged", "The feedback changed nothing, so no new version was saved");
+        return result;
+      }
+      const i = scenes.findIndex((s) => s.sceneKey === sceneKey), current = scenes[i];
       if (!current) throw new JobError("scene_missing", "That scene isn't in the newest version of the outline.");
       const others = scenes.map((s, n) => ({ position: n + 1, title: s.title, narration: s.narration })).filter((s) => s.position !== i + 1);
       const draft = await generateChecked(provider, ctx, { schema: sceneDraft, schemaName: "scene", system: SCENE_RULES, input: sceneInput(plan, current, others, i + 1, instruction), check: (d) => checkScene(d, plan, current, instruction) });
