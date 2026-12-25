@@ -20,10 +20,10 @@
 - The release bar in `docs/quality-rubric.md`. It needs a render with a real voice, scored by a person.
 
 ## Private preview (`deploy/README.md`)
-- Hosted database migrated, sign-up limited to invited emails.
-- Site on Vercel with every address behind Vercel login.
+- Hosted database migrated. Anyone can sign up (2 videos per account unless invited); email links and password.
+- Site public at https://brag.aiventureholdings.com.
 - Workers: the image builds and all three start against a local database. Not yet deployed to Cloudflare, because the repository secrets are not set. No video has been made online yet, and Chromium's sandbox is untested on Cloudflare.
-- No DNS change.
+- Not set up yet: custom SMTP (email to new people) and the Google provider.
 
 ## Known limits
 - Assessment reads public pages only. Apps behind a login use a hand-written outline.

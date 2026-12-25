@@ -720,6 +720,9 @@ isOneToOne: false
 "heartbeat_job":
 { Args: { "p_attempt": number,"p_job_id": string,"p_lease_seconds"?: number,"p_worker": string }; Returns: string
                            },
+"invite_account":
+{ Args: { "p_email": string }; Returns: undefined
+                           },
 "review_funding":
 { Args: { "p_status": string,"p_submission_id": string }; Returns: undefined
                            },

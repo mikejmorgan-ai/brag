@@ -17,6 +17,13 @@ import { createDb, getContext } from "@/lib/session";
 const credentials = z.object({ email: z.email("Enter a valid email address"), password: z.string().min(10, "Use at least 10 characters").max(200) });
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
+function authError(code: string | undefined, otherwise: string) {
+  if (code === "weak_password") return "Choose a stronger password.";
+  if (code === "email_address_not_authorized") return "Brag can't send email to that address yet, so it can't confirm it.";
+  if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit") return "Too many tries just now. Wait a few minutes, then try again.";
+  return otherwise;
+}
+
 export async function signIn(_: unknown, form: FormData): Promise<ActionResult> {
   const input = z.object({ email: credentials.shape.email, password: z.string().min(1, "Enter your password") }).safeParse(Object.fromEntries(form));
   if (!input.success) return invalid(input.error);
@@ -30,9 +37,24 @@ export async function signUp(_: unknown, form: FormData): Promise<ActionResult> 
   if (!input.success) return invalid(input.error);
   if (!supabaseConfig) redirect("/setup");
   const { data, error } = await (await createDb()).auth.signUp({ ...input.data, options: { emailRedirectTo: `${siteUrl()}/auth/callback` } });
-  if (error) return fail(error.code === "weak_password" ? "Choose a stronger password." : "That account couldn't be created. If you already have one, sign in.");
+  if (error) return fail(authError(error.code, "That account couldn't be created. If you already have one, sign in."));
   if (!data.session) return ok(null, "Check your email for a link to finish creating your account.");
   redirect("/projects");
+}
+export async function sendSignInLink(_: unknown, form: FormData): Promise<ActionResult> {
+  const input = z.object({ email: credentials.shape.email }).safeParse(Object.fromEntries(form));
+  if (!input.success) return invalid(input.error);
+  if (!supabaseConfig) redirect("/setup");
+  const { error } = await (await createDb()).auth.signInWithOtp({ email: input.data.email, options: { emailRedirectTo: `${siteUrl()}/auth/callback` } });
+  if (error) return fail(authError(error.code, "That link couldn't be sent. Try again."));
+  return ok(null, "Check your email for your sign-in link.");
+}
+/** Runs from a button press, so a mail scanner that opens the link can't use it up. */
+export async function confirmEmailLink(form: FormData): Promise<void> {
+  if (!supabaseConfig) redirect("/setup");
+  const hash = z.string().min(1).safeParse(form.get("token_hash"));
+  const error = hash.success ? (await (await createDb()).auth.verifyOtp({ token_hash: hash.data, type: "email" })).error : true;
+  redirect(error ? "/login?error=link" : "/projects");
 }
 export async function signInWithGoogle(): Promise<void> {
   if (!supabaseConfig) redirect("/setup");
