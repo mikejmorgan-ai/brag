@@ -4,12 +4,12 @@ import { saveBrandKit } from "@/app/actions";
 import { suggestFromWebsite } from "@/features/brands/actions";
 import { contrast } from "@/features/brands/colors";
 import { LogoChoices, SiteFonts, Swatches } from "@/features/brands/choices";
+import { DEFAULT_COLORS as DEFAULTS, fillFromSite } from "@/features/brands/fill";
 import type { Scan } from "@/features/brands/scan";
 import type { BrandView } from "@/lib/projects";
 import { ActionForm } from "./action-form";
 import { Button, Field, describedBy } from "./ui";
 
-const DEFAULTS = { primaryColor: "#4C7DFF", backgroundColor: "#0F1216", textColor: "#F4F6FA" };
 /** The colors read from a website, as the form's fields. */
 const siteFields = (b: Scan["brand"]) => ({ ...(b.accent && { primaryColor: b.accent }), ...(b.background && b.text && { backgroundColor: b.background, textColor: b.text }) });
 export function BrandForm({ kit, defaultWebsite = "", autoSuggest = false, onScan }: { kit: BrandView | null; defaultWebsite?: string; autoSuggest?: boolean; onScan?: (s: Scan) => void }) {
@@ -19,18 +19,17 @@ export function BrandForm({ kit, defaultWebsite = "", autoSuggest = false, onSca
   const [logoAt, setLogoAt] = useState(0);
   const [problem, setProblem] = useState("");
   const [looking, look] = useTransition();
-  // Fills only what's still empty, so nothing the person typed is replaced.
+  const filled = useRef({});
   const suggest = (quiet = false) => look(async () => {
     setProblem("");
     const r = await suggestFromWebsite(v.website);
     if (!r.ok) { if (!quiet) setProblem(r.error); return; }
     const b = r.data.brand;
     setFound(b); setLogoAt(0); setUseLogo(!kit?.logoPath); onScan?.(r.data);
-    set((now) => {
-      // A new brand starts from the site's colors, unless the person has already picked some.
-      const untouched = !kit && (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).every((k) => now[k] === DEFAULTS[k]);
-      return { ...now, name: now.name || b.name, openingLine: now.openingLine || (b.openingLines[0] ?? ""), closingLine: now.closingLine || (b.closingLines[0] ?? ""), ...(untouched && siteFields(b)) };
-    });
+    const last = filled.current;
+    const next = { name: b.name, openingLine: b.openingLines[0] ?? "", closingLine: b.closingLines[0] ?? "", ...DEFAULTS, ...siteFields(b) };
+    filled.current = next;
+    set((now) => fillFromSite(now, last, next, !kit));
   });
   const asked = useRef(false);
   useEffect(() => { if (autoSuggest && !asked.current) { asked.current = true; suggest(true); } });
