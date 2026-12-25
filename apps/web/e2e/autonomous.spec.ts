@@ -39,6 +39,8 @@ test("Brag records the app itself and the footage becomes the video", async ({ p
   await run("workers/media/src/main.ts", /worker online/, { BRAG_FIXTURE_TTS: "1" });
 
   const email = `e2e-${randomUUID()}@brag.test`, password = `pw-${randomUUID()}`;
+  // Automatic recording is for invited accounts.
+  expect((await admin.rpc("invite_account", { p_email: email })).error).toBeNull();
   await page.goto("/signup");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);

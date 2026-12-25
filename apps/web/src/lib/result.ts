@@ -13,6 +13,7 @@ export function invalid(error: z.ZodError): ActionResult<never> {
 
 const MESSAGES: Record<string, string> = {
   origin_not_authorized: "That address isn't on your allowed list. Add it under Your app.",
+  automation_invite_only: "Automatic recording is open to invited accounts while it's new.",
   invalid_login: "Enter the demo account's name and password.",
   forbidden: "You don't have permission to do that in this workspace.",
   storyboard_not_approved: "Approve the current storyboard first. Editing it withdraws the earlier approval.",

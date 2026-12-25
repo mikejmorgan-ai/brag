@@ -18,6 +18,20 @@ begin
 end $$;
 create trigger drop_secret after delete on private.demo_logins for each row execute function private.drop_demo_secret();
 
+-- While automatic recording is new it drives a browser only for invited accounts, not for open sign-ups.
+create function private.invited(p_user uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.users u join private.invites i on i.email = lower(u.email) where u.id = p_user)
+$$;
+revoke all on function private.invited from public, anon, authenticated;
+
+create function private.automation_guard() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.invited(new.created_by) then raise exception 'automation_invite_only' using errcode = '42501'; end if;
+  return new;
+end $$;
+create trigger automation_invite_only before insert on public.jobs for each row
+  when (new.kind in ('rehearse_scene', 'capture_scene')) execute function private.automation_guard();
+
 create function public.set_demo_login(p_project_id uuid, p_login_url text, p_username text, p_password text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -27,6 +41,7 @@ declare
 begin
   select * into c from public.application_connections where project_id = p_project_id for update;
   if c.id is null or not private.can_edit(c.workspace_id) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not private.invited((select auth.uid())) then raise exception 'automation_invite_only' using errcode = '42501'; end if;
   if coalesce(char_length(p_username), 0) not between 1 and 320 or coalesce(char_length(p_password), 0) not between 1 and 500
     then raise exception 'invalid_login' using errcode = '22023'; end if;
   if v_origin is null or position('@' in v_origin) > 0 or not exists (

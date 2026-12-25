@@ -27,7 +27,7 @@ export interface SceneView {
   /** The latest thing Brag ran for this scene was a test, and it passed. */
   tested: boolean;
 }
-export interface AutoView { login: { loginUrl: string; username: string; updatedAt: string } | null; workerOnline: boolean }
+export interface AutoView { allowed: boolean; login: { loginUrl: string; username: string; updatedAt: string } | null; workerOnline: boolean }
 export type Studio =
   | { status: "no_script" } | { status: "not_approved"; version: number }
   | { status: "ready"; versionId: string; workspaceId: string; canEdit: boolean; workerOnline: boolean; workerBlocked: string | null; auto: AutoView; scenes: SceneView[] };
@@ -45,7 +45,7 @@ export async function loadStudio(ctx: LiveContext, projectId: string): Promise<S
   const { id: versionId, workspace_id: workspaceId, status, version } = latest.data;
   if (status !== "approved") return { status: "not_approved", version };
 
-  const [scenes, runs, videos, jobs, framings, workers, member, uploads, brief, login] = await Promise.all([
+  const [scenes, runs, videos, jobs, framings, workers, member, uploads, brief, login, team] = await Promise.all([
     db.from("scenes").select("scene_key,position,title,narration,spec,capture_hash,estimated_seconds").eq("storyboard_version_id", versionId).order("position"),
     db.from("scene_runs").select("id,job_id,scene_key,capture_hash,outcome,failure,finished_at,video_artifact_id,mode").eq("project_id", projectId).in("mode", ["guided", "capture"]).order("finished_at", { ascending: false }),
     db.from("artifacts").select("id,duration_ms,metadata").eq("project_id", projectId).eq("kind", "scene_video").not("verified_at", "is", null).order("created_at", { ascending: false }),
@@ -56,6 +56,7 @@ export async function loadStudio(ctx: LiveContext, projectId: string): Promise<S
     db.storage.from("recordings").list(`${workspaceId}/${projectId}`, { limit: 1000 }),
     db.from("project_briefs").select("allowed_mutations").eq("project_id", projectId).maybeSingle(),
     db.rpc("demo_login_info", { p_project_id: projectId }),
+    db.rpc("am_team"),
   ]);
   const mutations = projectBrief.shape.allowedMutations.catch([]).parse(brief.data?.allowed_mutations), saved_login = rows(login)[0];
   const recorder = workers.find((w) => w.kind === "capture_scene");
@@ -67,7 +68,7 @@ export async function loadStudio(ctx: LiveContext, projectId: string): Promise<S
   return {
     status: "ready", versionId, workspaceId, canEdit: member.data?.role === "owner" || member.data?.role === "editor",
     workerOnline: !!worker?.online, workerBlocked: worker && !worker.online ? worker.unavailable : null,
-    auto: { login: saved_login ? { loginUrl: saved_login.login_url, username: saved_login.username, updatedAt: saved_login.updated_at } : null, workerOnline: !!recorder?.online },
+    auto: { allowed: !!team.data, login: saved_login ? { loginUrl: saved_login.login_url, username: saved_login.username, updatedAt: saved_login.updated_at } : null, workerOnline: !!recorder?.online },
     scenes: rows(scenes).map((s) => {
       const spec = sceneSpec.parse(s.spec);
       const own = allRuns.filter((r) => r.scene_key === s.scene_key && (!r.video_artifact_id || video.has(r.video_artifact_id)));

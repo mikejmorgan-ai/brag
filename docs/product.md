@@ -15,6 +15,8 @@ Product address, authorized demo access and an approved use case and storyboard 
 4. **Voice and finish.** Brag generates narration, fits it to the footage, adds framing, captions and brand, and renders 1920 × 1080.
 5. **Export and share.** Download, or submit for funding review with explicit consent.
 
+While it is new, automatic recording is open to invited accounts only.
+
 ## Temporary fallback
 
 The founder records their own screen with cues, or uploads footage, one scene at a time. It stays available afterwards as an option. It never counts as meeting the requirement above.

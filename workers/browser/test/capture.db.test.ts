@@ -105,6 +105,17 @@ describe("automated capture of the fixture app", () => {
     expect(job).toMatchObject({ status: "blocked", blocked_code: "demo_login_required" });
   });
 
+  it("is closed to accounts that weren't invited", async () => {
+    const open = t;
+    t = await createTenant({ free: true });
+    const version = (await saveBoard(t, [addContact()])).data!;
+    await t.db.rpc("approve_storyboard_version", { p_version_id: version });
+    const refused = await t.db.rpc("enqueue_job", { p_project_id: t.projectId, p_kind: "capture_scene", p_idempotency_key: key(), p_storyboard_version_id: version, p_scene_key: (await t.db.from("scenes").select("scene_key").single()).data!.scene_key });
+    expect(refused.error?.message).toBe("automation_invite_only");
+    await deleteTenant(t);
+    t = open;
+  });
+
   describe("with a demo sign-in", () => {
     const login = { email: "demo@harbor.example", password: `pw-${key()}` };
     let open: typeof app;
