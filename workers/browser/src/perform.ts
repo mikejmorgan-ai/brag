@@ -29,11 +29,16 @@ export class SceneStopped extends Error {
   }
 }
 
-/** Sign-in walls and human checks end the run. Brag never works around them. */
-async function assertNoBarrier(page: Page) {
+/** Human checks end the run. Brag never works around them. */
+export async function assertNoHumanCheck(page: Page) {
   if (page.frames().some((f) => HUMAN_CHECK.test(f.url())) || (await page.locator("[data-sitekey], .g-recaptcha, .h-captcha, .cf-turnstile").count()) > 0 || /^just a moment/i.test(await page.title()))
     throw new BlockedError("captcha_detected");
   if ((await page.locator('input[autocomplete="one-time-code"]').filter({ visible: true }).count()) > 0) throw new BlockedError("mfa_required");
+}
+
+/** A sign-in wall in the middle of a scene ends the run too: the scene never types into it. */
+async function assertNoBarrier(page: Page) {
+  await assertNoHumanCheck(page);
   if ((await page.locator('input[type="password"]').filter({ visible: true }).count()) > 0) throw new BlockedError("demo_login_required");
 }
 

@@ -2,6 +2,7 @@
  * FIXTURE: "Harbor", a small made-up contacts app used only in development and tests.
  * Every name and number here is synthetic. State resets with POST /__reset or a new server.
  */
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -20,16 +21,27 @@ label{display:block;margin:16px 0 5px;font-weight:600}input,select{font:inherit;
 const page = (title: string, body: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title} · Harbor</title><style>${css}</style>
 <nav aria-label="Main"><b>Harbor</b><a href="/">Dashboard</a><a href="/contacts">Contacts</a><a href="/contacts/new">New contact</a><a href="/insights">Insights</a><a href="/team">Team</a></nav><main><h1>${title}</h1>${body}</main></html>`;
 
-export async function startDemoApp(port = 0) {
+export interface DemoLogin { email: string; password: string }
+
+/** With `login`, every page except the sign-in form needs that made-up account. */
+export async function startDemoApp(port = 0, login?: DemoLogin) {
+  const session = randomUUID();
   let contacts = seed();
   const writes: string[] = [];
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://fixture");
     const html = (b: string, code = 200) => { res.writeHead(code, { "content-type": "text/html; charset=utf-8" }); res.end(b); };
+    const signedIn = !login || (req.headers.cookie ?? "").split("; ").includes(`harbor=${session}`);
+    const signInPage = (note = "") => html(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Sign in · Harbor</title><style>${css}</style><main><h1>Sign in to Harbor</h1>${note}<form method="post" action="/login"><label for="e">Email</label><input id="e" name="email" type="email" required><label for="p">Password</label><input id="p" name="password" type="password" required><p><button>Sign in</button></p></form></main></html>`);
     if (req.method === "POST") {
       let raw = ""; for await (const c of req) raw += c;
       const form = new URLSearchParams(raw);
       if (url.pathname === "/__reset") { contacts = seed(); writes.length = 0; res.writeHead(204).end(); return; }
+      if (login && url.pathname === "/login") {
+        if (form.get("email") !== login.email || form.get("password") !== login.password) return signInPage("<p role=alert>That email or password is wrong.</p>");
+        res.writeHead(303, { location: "/", "set-cookie": `harbor=${session}; Path=/; HttpOnly; SameSite=Lax` }).end(); return;
+      }
+      if (!signedIn) { res.writeHead(303, { location: "/login" }).end(); return; }
       writes.push(`${req.method} ${url.pathname}`);
       if (url.pathname === "/contacts") {
         const c = { id: contacts.length + 1, name: form.get("name") ?? "", company: form.get("company") ?? "", stage: form.get("stage") ?? "Qualified", email: "new@harbor.example" };
@@ -39,6 +51,8 @@ export async function startDemoApp(port = 0) {
       if (url.pathname === "/contacts/delete-all") { contacts = []; res.writeHead(303, { location: "/contacts" }).end(); return; }
       html(page("Not found", ""), 404); return;
     }
+    if (login && url.pathname === "/login") return signInPage();
+    if (!signedIn) { res.writeHead(303, { location: "/login" }).end(); return; }
     if (url.pathname === "/") return html(page("Dashboard", `<div class="cards"><div class="card">Contacts<strong>${contacts.length}</strong></div><div class="card">Won<strong>${contacts.filter((c) => c.stage === "Won").length}</strong></div><div class="card">In progress<strong>${contacts.filter((c) => c.stage !== "Won").length}</strong></div></div>`));
     if (url.pathname === "/contacts") return html(page("Contacts", (contacts.length
       ? `<table><thead><tr><th>Name</th><th>Company</th><th>Stage</th></tr></thead><tbody>${contacts.map((c) => `<tr><td><a href="/contacts/${c.id}">${esc(c.name)}</a></td><td>${esc(c.company)}</td><td>${esc(c.stage)}</td></tr>`).join("")}</tbody></table>`

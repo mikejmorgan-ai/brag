@@ -7,6 +7,8 @@ export interface SessionOptions {
   /** Read at request time, so an authorized mutation can open the window only while it runs. */
   allowWrites: () => boolean;
   recordVideoDir?: string;
+  /** Cookies and storage from a sign-in done in another, unrecorded session. */
+  storageState?: Awaited<ReturnType<BrowserContext["storageState"]>>;
   resolver?: Resolver;
 }
 export interface BrowserSession {
@@ -45,6 +47,7 @@ export async function openSession(options: SessionOptions): Promise<BrowserSessi
     let page: Page | undefined;
     const context = await browser.newContext({
       viewport: CAPTURE_VIEWPORT, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: false, permissions: [], locale: "en-US",
+      ...(options.storageState ? { storageState: options.storageState } : {}),
       ...(options.recordVideoDir ? { recordVideo: { dir: options.recordVideoDir, size: CAPTURE_VIEWPORT } } : {}),
     });
     await context.route("**/*", async (route) => {

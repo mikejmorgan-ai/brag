@@ -6,6 +6,7 @@ import { openSession } from "@brag/browser";
 import { saveArtifact, type JobContext } from "@brag/jobs";
 import { createNetworkPolicy, DestinationError, fixtureOrigin, resolvePublic, type Resolver } from "@brag/security";
 import { normalize, probe } from "@brag/worker-media/ingest-media";
+import { signIn } from "./signin.ts";
 import { performScene, SceneStopped, type Performed } from "./perform.ts";
 
 type Ctx = JobContext<"capture_scene"> | JobContext<"rehearse_scene">;
@@ -16,13 +17,14 @@ const TOOLS = { ffmpeg: "ffmpeg", ffprobe: "ffprobe" };
 async function load({ db, job }: Ctx) {
   if (!job.storyboard_version_id || !job.scene_key) throw new JobError("scene_missing", "This run isn't linked to a scene.");
   const own = { workspace_id: job.workspace_id, project_id: job.project_id };
-  const [version, scene, brief, connection] = await Promise.all([
+  const [version, scene, brief, connection, login] = await Promise.all([
     db.from("storyboard_versions").select("status").eq("id", job.storyboard_version_id).match(own).maybeSingle(),
     db.from("scenes").select("spec,capture_hash").eq("storyboard_version_id", job.storyboard_version_id).eq("scene_key", job.scene_key).eq("workspace_id", job.workspace_id).maybeSingle(),
     db.from("project_briefs").select("authorized_origins,allowed_mutations").match(own).maybeSingle(),
     db.from("application_connections").select("dependency_origins").match(own).maybeSingle(),
+    db.rpc("read_demo_login", { p_project_id: job.project_id }),
   ]);
-  if (version.error || scene.error || brief.error || connection.error) throw new JobError("database", "This scene's settings couldn't be read.", true);
+  if (version.error || scene.error || brief.error || connection.error || login.error) throw new JobError("database", "This scene's settings couldn't be read.", true);
   if (version.data?.status !== "approved") throw new JobError("storyboard_not_approved", "The script changed after this was requested. Approve it and try again.");
   if (!scene.data || !brief.data) throw new JobError("scene_missing", "This scene is no longer in the script.");
   const spec = sceneSpec.safeParse(scene.data.spec);
@@ -31,6 +33,7 @@ async function load({ db, job }: Ctx) {
     spec: spec.data, captureHash: scene.data.capture_hash, versionId: job.storyboard_version_id, sceneKey: job.scene_key,
     origins: brief.data.authorized_origins, mutations: projectBrief.shape.allowedMutations.catch([]).parse(brief.data.allowed_mutations),
     dependencies: connection.data?.dependency_origins ?? [],
+    login: login.data?.[0] ?? null,
   };
 }
 
@@ -41,6 +44,7 @@ async function execute(ctx: Ctx, record: boolean, options: Options) {
   try {
     const start = new URL(s.spec.start.url);
     if (!s.origins.includes(start.origin)) throw new BlockedError("origin_not_authorized");
+    if (s.login && !s.origins.includes(new URL(s.login.login_url).origin)) throw new BlockedError("origin_not_authorized");
     policy = createNetworkPolicy({ allowedOrigins: s.origins, dependencyOrigins: s.dependencies });
     for (const o of policy.allowedOrigins) if (o !== fixtureOrigin()) await resolvePublic(new URL(o).hostname, options.resolver);
   } catch (e) {
@@ -48,10 +52,13 @@ async function execute(ctx: Ctx, record: boolean, options: Options) {
     throw e;
   }
 
+  const network = { policy, ...(options.resolver ? { resolver: options.resolver } : {}) };
+  const storageState = s.login ? await signIn(s.login, network, signal) : undefined;
+
   const dir = await mkdtemp(join(tmpdir(), "brag-capture-"));
   const writes = { open: false };
   const startedAt = new Date().toISOString();
-  const session = await openSession({ policy, allowWrites: () => writes.open, ...(record ? { recordVideoDir: dir } : {}), ...(options.resolver ? { resolver: options.resolver } : {}) })
+  const session = await openSession({ ...network, allowWrites: () => writes.open, ...(record ? { recordVideoDir: dir } : {}), ...(storageState ? { storageState } : {}) })
     .catch(async (e) => { await rm(dir, { recursive: true, force: true }); throw /executable doesn't exist/i.test(String(e)) ? new BlockedError("browser_unavailable") : e; });
   // The page exists now, so this is where its recording starts.
   const began = Date.now();

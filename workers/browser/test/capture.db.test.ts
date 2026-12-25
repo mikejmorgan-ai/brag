@@ -104,4 +104,49 @@ describe("automated capture of the fixture app", () => {
     app = demo; server.closeAllConnections(); server.close();
     expect(job).toMatchObject({ status: "blocked", blocked_code: "demo_login_required" });
   });
+
+  describe("with a demo sign-in", () => {
+    const login = { email: "demo@harbor.example", password: `pw-${key()}` };
+    let open: typeof app;
+    beforeEach(async () => { open = app; app = await startDemoApp(0, login); process.env.BRAG_FIXTURE_ORIGIN = app.origin; });
+    afterEach(async () => { await app.close(); app = open; });
+
+    const save = async (password: string) => {
+      await t.db.from("project_briefs").update({ authorized_origins: [app.origin] }).eq("project_id", t.projectId);
+      const c = await t.db.from("application_connections").insert({ workspace_id: t.workspaceId, project_id: t.projectId, base_url: `${app.origin}/`, allowed_origins: [app.origin] });
+      expect(c.error).toBeNull();
+      return t.db.rpc("set_demo_login", { p_project_id: t.projectId, p_login_url: `${app.origin}/login`, p_username: login.email, p_password: password });
+    };
+
+    it("signs in off camera and records the signed-in app without keeping the password anywhere readable", async () => {
+      expect((await save(login.password)).error).toBeNull();
+      const { job, runs } = await run(addContact());
+      expect(job).toMatchObject({ status: "completed" });
+      expect(runs).toMatchObject([{ mode: "capture", outcome: "passed" }]);
+      expect(app.writes).toEqual(["POST /contacts"]);
+      const events = (await t.db.from("job_events").select().eq("job_id", job.id)).data;
+      expect(JSON.stringify([job, runs, events])).not.toContain(login.password);
+      expect((await t.db.rpc("read_demo_login", { p_project_id: t.projectId })).error).not.toBeNull();
+      expect((await t.db.rpc("demo_login_info", { p_project_id: t.projectId })).data).toMatchObject([{ username: login.email }]);
+    });
+
+    it("stops with a plain reason when the password is wrong", async () => {
+      expect((await save("not-the-password")).error).toBeNull();
+      const { job, runs } = await run(addContact());
+      expect(job).toMatchObject({ status: "blocked", blocked_code: "demo_login_failed" });
+      expect(runs).toEqual([]);
+      expect(app.writes).toEqual([]);
+    });
+
+    it("keeps one workspace from saving, reading or removing another's sign-in", async () => {
+      expect((await save(login.password)).error).toBeNull();
+      const other = await createTenant();
+      const args = { p_project_id: t.projectId, p_login_url: `${app.origin}/login`, p_username: "x", p_password: "y" };
+      expect((await other.db.rpc("set_demo_login", args)).error).not.toBeNull();
+      expect((await other.db.rpc("remove_demo_login", { p_project_id: t.projectId })).error).not.toBeNull();
+      expect((await other.db.rpc("demo_login_info", { p_project_id: t.projectId })).data).toEqual([]);
+      expect((await t.db.rpc("set_demo_login", { ...args, p_login_url: "https://elsewhere.example/login" })).error).not.toBeNull();
+      await deleteTenant(other);
+    });
+  });
 });
