@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { DestinationError, parseApplicationUrl } from "@brag/security";
 import { brandKit, fundingSubmission, jobPayloads, projectBrief, type JobKind } from "@brag/contracts";
+import { importedOutline } from "@/features/brief/outline";
+import { parseBrief, type ImportedBrand } from "@/features/brief/parse";
 import { supabaseConfig } from "@/lib/config";
 import { fromBrief } from "@/lib/projects";
 import { dbError, fail, invalid, ok, SAMPLE_READ_ONLY, type ActionResult } from "@/lib/result";
-import { createDb, getContext } from "@/lib/session";
+import { createDb, getContext, type LiveContext } from "@/lib/session";
 
 // Auth --------------------------------------------------------------------------------
 
@@ -52,6 +54,7 @@ const projectForm = z.object({
   applicationUrl: z.string().trim().default(""), audience: z.string().default(""), objective: z.string().default(""), primaryWorkflow: z.string().default(""),
   featuresEmphasize: lines, featuresExclude: lines, durationSeconds: z.coerce.number(), aspectRatio: z.string().default("16:9"), tone: z.string(),
   voiceId: z.string().default(""), callToAction: z.string().default(""), authorizedOrigins: lines, allowedMutations: json, pronunciations: json,
+  vision: z.string().default(""), surpriseMe: z.string().default("").transform(Boolean), sourceBrief: z.string().default(""),
 });
 
 export async function saveProject(id: string | null, _: unknown, form: FormData): Promise<ActionResult> {
@@ -89,11 +92,16 @@ export async function saveProject(id: string | null, _: unknown, form: FormData)
     return ok(null, "Saved");
   }
   const newId = randomUUID();
-  const p = await ctx.db.from("projects").insert({ id: newId, workspace_id: ctx.workspaceId, name, brand_kit_id: brandKitId });
+  const imported = brief.data.sourceBrief ? parseBrief(brief.data.sourceBrief) : null;
+  const kitId = brandKitId ?? (imported?.brand && form.get("createBrandKit") ? await importBrandKit(ctx, imported.brand) : null);
+  const p = await ctx.db.from("projects").insert({ id: newId, workspace_id: ctx.workspaceId, name, brand_kit_id: kitId });
   if (p.error) return dbError(p.error);
   const b = await ctx.db.from("project_briefs").insert({ project_id: newId, workspace_id: ctx.workspaceId, ...fromBrief(brief.data) });
   if (b.error) { await ctx.db.from("projects").delete().eq("id", newId); return dbError(b.error); }
   revalidatePath("/projects");
+  // A script in the founder's AI answer becomes the first draft, so there's something to approve right away.
+  const board = imported && importedOutline(name, brief.data, imported);
+  if (board && !(await ctx.db.rpc("save_storyboard_version", { p_project_id: newId, p_parent_id: null as unknown as string, p_storyboard: board })).error) redirect(`/projects/${newId}/storyboard`);
   redirect(`/projects/${newId}`);
 }
 export async function setArchived(id: string, archived: boolean): Promise<void> {
@@ -107,6 +115,17 @@ export async function deleteProject(id: string): Promise<void> {
   if (ctx.mode === "live") { const { error } = await ctx.db.from("projects").delete().eq("id", z.uuid().parse(id)); if (error) throw new Error(error.message); }
   revalidatePath("/projects");
   redirect("/projects");
+}
+
+/** A brand kit from the pasted answer. The logo is added on the Brand page: Brag doesn't fetch addresses from pasted text. */
+async function importBrandKit(ctx: LiveContext, b: ImportedBrand): Promise<string | null> {
+  const kit = brandKit.safeParse(b);
+  if (!kit.success) return null;
+  const k = kit.data;
+  const same = await ctx.db.from("brand_kits").select("id").eq("workspace_id", ctx.workspaceId).eq("name", k.name).limit(1).maybeSingle();
+  if (same.data) return same.data.id;
+  const made = await ctx.db.from("brand_kits").insert({ workspace_id: ctx.workspaceId, name: k.name, primary_color: k.primaryColor, background_color: k.backgroundColor, text_color: k.textColor, opening_line: k.openingLine, closing_line: k.closingLine }).select("id").single();
+  return made.data?.id ?? null;
 }
 
 // Brand kits -----------------------------------------------------------------------------------
