@@ -87,7 +87,8 @@ describe("draft_storyboard", () => {
     const { job, flags } = await run("draft_storyboard", { conceptId: c, parentVersionId: null }, s.provider);
     expect(job.status).toBe("completed"); expect(s.asked).toHaveLength(2);
     const [v] = await versions(), saved = JSON.stringify([v!.title, v!.scenes.map((x) => x.spec)]);
-    expect(saved).not.toMatch(/evil|900/); expect(saved).toContain("Here is the page.");
+    // Ids are random and can contain "900" by chance, so they are left out of the search.
+    expect(saved.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "")).not.toMatch(/evil|900/); expect(saved).toContain("Here is the page.");
     expect(flags.some((f) => f.message.includes("Integrations"))).toBe(true); expect(flags.every((f) => (f.data as { sceneKey?: unknown }).sceneKey !== undefined)).toBe(true);
     const b = (await t.db.from("project_briefs").select("authorized_origins").single()).data!; expect(b.authorized_origins).toEqual([APP]);
   });

@@ -11,10 +11,12 @@ export const admin = createClient<Database>(url, secret, opts);
 export const anon = () => createClient<Database>(url, pub, opts);
 
 export interface Tenant { db: SupabaseClient<Database>; userId: string; workspaceId: string; projectId: string }
-export async function createTenant(): Promise<Tenant> {
+/** Test tenants are invited (no video limit) unless a test asks for a free account. */
+export async function createTenant({ free = false } = {}): Promise<Tenant> {
   const email = `t-${randomUUID()}@brag.test`, password = randomUUID();
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw error;
+  if (!free) { const i = await admin.rpc("invite_account", { p_email: email }); if (i.error) throw i.error; }
   const db = anon();
   const s = await db.auth.signInWithPassword({ email, password });
   if (s.error) throw s.error;
