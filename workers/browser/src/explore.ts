@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { chromium, type Page } from "playwright";
 import { BlockedError, CAPTURE_VIEWPORT, JobError, type BlockedCode, type JobKind } from "@brag/contracts";
-import { openSession, type BrowserSession } from "@brag/browser";
+import { checkBrowserEnv, openSession, type BrowserSession } from "@brag/browser";
 import { saveArtifact, type JobContext } from "@brag/jobs";
 import { authorizeAction, createNetworkPolicy, DestinationError, fixtureOrigin, resolvePublic, type NetworkPolicy, type Resolver } from "@brag/security";
 import { describePage } from "./findings.ts";
@@ -21,7 +21,22 @@ const canonical = (href: string) => { const u = new URL(href); return u.origin +
 /** One example of each kind of page is enough: /contacts/1 and /contacts/2 show the same thing. */
 const shape = (href: string) => { const u = new URL(href); return u.origin + u.pathname.replace(/\/(\d+|[0-9a-f]{8}-[0-9a-f-]{27,}|[0-9a-f]{16,})(?=\/|$)/gi, "/*").replace(/(.)\/$/, "$1"); };
 
-export const browserUnavailable = async (): Promise<Partial<Record<JobKind, BlockedCode>>> => (existsSync(chromium.executablePath()) ? {} : { explore: "browser_unavailable", rehearse_scene: "browser_unavailable", capture_scene: "browser_unavailable" });
+let envCheck: Promise<boolean> | undefined;
+/** Once per worker: proves on this machine that Chromium holds none of the worker's secrets. */
+async function cleanEnvironment(): Promise<boolean> {
+  try {
+    const report = await checkBrowserEnv();
+    const ok = report.processes > 0 && report.leaked.length === 0;
+    console.log(JSON.stringify({ time: new Date().toISOString(), level: ok ? "info" : "error", msg: "chromium environment checked", ok, ...report }));
+    return ok;
+  } catch (e) {
+    console.log(JSON.stringify({ time: new Date().toISOString(), level: "error", msg: "chromium environment check failed", error: String(e).slice(0, 300) }));
+    return false;
+  }
+}
+/** Fails closed: no page is opened unless the browser is there and was shown to hold no secrets. */
+export const browserUnavailable = async (): Promise<Partial<Record<JobKind, BlockedCode>>> =>
+  existsSync(chromium.executablePath()) && (process.platform !== "linux" || (await (envCheck ??= cleanEnvironment().then((ok) => { if (!ok) envCheck = undefined; return ok; })))) ? {} : { explore: "browser_unavailable", rehearse_scene: "browser_unavailable", capture_scene: "browser_unavailable" };
 
 export function createExploreHandler(options: { resolver?: Resolver } = {}) {
   return async function explore(ctx: Ctx) {
