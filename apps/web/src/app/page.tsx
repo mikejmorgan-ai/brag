@@ -25,7 +25,7 @@ export default function Home() {
           <a href="https://aiventureholdings.com" className={buttonClass("secondary")}>About AI Venture Holdings</a>
         </section>
       </main>
-      <footer className="flex flex-wrap justify-between gap-4 border-t border-line py-6 text-sm text-muted"><span>Owned and operated by AI Venture Holdings LLC</span><a className="underline underline-offset-4 hover:text-text" href="https://aiventureholdings.com">aiventureholdings.com</a></footer>
+      <footer className="flex flex-wrap justify-between gap-4 border-t border-line py-6 text-sm text-muted"><span>Built by <a className="underline underline-offset-4 hover:text-text" href="https://aiventureholdings.com" target="_blank" rel="noopener">AI Venture Holdings</a> LLC</span><a className="underline underline-offset-4 hover:text-text" href="https://aiventureholdings.com">aiventureholdings.com</a></footer>
     </div>
   );
 }
