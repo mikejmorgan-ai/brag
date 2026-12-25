@@ -44,8 +44,13 @@ async function assertNoBarrier(page: Page) {
   if ((await page.locator('input[type="password"]').filter({ visible: true }).count()) > 0) throw new BlockedError("demo_login_required");
 }
 
-async function check(page: Page, a: Assertion): Promise<boolean> {
+export async function check(page: Page, a: Assertion): Promise<boolean> {
   try {
+    // An expected result only has to be on screen, so several matches are fine. Next.js copies the page
+    // title into a hidden announcer after a link click, which a viewer never sees.
+    if (a.kind === "assertVisible" && a.target.by === "text" && a.target.nth === undefined)
+      return await toPlaywright(page, a.target).and(page.locator(":not(#__next-route-announcer__)")).filter({ visible: true })
+        .first().waitFor({ state: "visible", timeout: a.timeoutMs }).then(() => true, () => false);
     if (a.kind === "assertVisible") { await resolveOne(page, a.target, a.timeoutMs); return true; }
     const deadline = Date.now() + a.timeoutMs;
     // A live region has no accessible name of its own, so text checks match by role and read the text.
