@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BlockedError, JobError, projectBrief, sceneSpec, type TimelineEvent } from "@brag/contracts";
+import { recordingSeconds } from "@brag/contracts/rules";
 import { openSession } from "@brag/browser";
 import { saveArtifact, type JobContext } from "@brag/jobs";
 import { createNetworkPolicy, DestinationError, fixtureOrigin, resolvePublic, type Resolver } from "@brag/security";
@@ -78,7 +79,7 @@ async function execute(ctx: Ctx, record: boolean, options: Options) {
   try {
     let performed: Performed;
     try {
-      performed = await performScene({ session, spec: s.spec, allowedOrigins: policy.allowedOrigins, allowedMutations: s.mutations, writes, startedAt: began, signal, log });
+      performed = await performScene({ session, spec: s.spec, allowedOrigins: policy.allowedOrigins, allowedMutations: s.mutations, writes, startedAt: began, signal, log, ...(record ? { minMs: recordingSeconds(s.spec.estimatedSeconds, s.spec.narration) * 1000 } : {}) });
     } catch (e) {
       signal.throwIfAborted();
       if (!(e instanceof SceneStopped)) throw e;

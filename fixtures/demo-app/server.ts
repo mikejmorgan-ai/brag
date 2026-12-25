@@ -39,6 +39,7 @@ export async function startDemoApp(port = 0, login?: DemoLogin) {
       if (url.pathname === "/__reset") { contacts = seed(); writes.length = 0; res.writeHead(204).end(); return; }
       if (login && url.pathname === "/login") {
         if (form.get("email") !== login.email || form.get("password") !== login.password) return signInPage("<p role=alert>That email or password is wrong.</p>");
+        contacts = seed(); // A new demo session always starts from the same data.
         res.writeHead(303, { location: "/", "set-cookie": `harbor=${session}; Path=/; HttpOnly; SameSite=Lax` }).end(); return;
       }
       if (!signedIn) { res.writeHead(303, { location: "/login" }).end(); return; }

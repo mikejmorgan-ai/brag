@@ -5,6 +5,7 @@ import { AutoAdvance } from "@/components/auto-advance";
 import { JobPanel } from "@/components/job-panel";
 import { StartJobButton } from "@/components/start-job-button";
 import { Blocked, buttonClass, Notice } from "@/components/ui";
+import { AutoPanel } from "./auto-panel.tsx";
 import type { SceneView, Studio } from "./data.ts";
 import { Recorder } from "./recorder.tsx";
 import { STATE_LABEL, type SceneState } from "./scene-state.ts";
@@ -19,7 +20,7 @@ function StateMark({ state }: { state: SceneState }) {
 }
 
 export function CaptureStudio({ studio, projectId, selected }: { studio: Extract<Studio, { status: "ready" }>; projectId: string; selected: string }) {
-  const { scenes, versionId, workspaceId, canEdit, workerOnline, workerBlocked } = studio;
+  const { scenes, versionId, workspaceId, canEdit, workerOnline, workerBlocked, auto } = studio;
   const scene = scenes.find((s) => s.sceneKey === selected)!;
   const done = scenes.filter((s) => s.state === "current").length;
   const next = scenes.find((s) => s.sceneKey !== scene.sceneKey && s.state !== "current" && s.state !== "processing");
@@ -50,9 +51,10 @@ export function CaptureStudio({ studio, projectId, selected }: { studio: Extract
               <p className="mt-3 text-sm text-muted">Aim for about {Math.round(scene.targetSeconds)} seconds. A little long is fine, because you can trim it. A take that&apos;s too short has to be recorded again.</p></div>
           </div>
         </section>
-        {scene.job && <JobPanel key={scene.job.id} jobId={scene.job.id} title="Checking your take" workerOnline={workerOnline || !!workerBlocked} active={scene.job.status === "queued" || scene.job.status === "running"} />}
+        {scene.job && <JobPanel key={scene.job.id} jobId={scene.job.id} title={scene.automated ? "Brag is working on this scene" : "Checking your take"} workerOnline={workerOnline || auto.workerOnline || !!workerBlocked} active={scene.job.status === "queued" || scene.job.status === "running"} />}
         {scene.keptUpload && canEdit && <Notice tone="info" title="Your upload is still here"><p className="mb-3">You can check it again without recording.</p>
           <StartJobButton label="Check it again" variant="secondary" projectId={projectId} kind="process_recording" payload={{ uploadPath: scene.keptUpload }} storyboardVersionId={versionId} sceneKey={scene.sceneKey} /></Notice>}
+        {canEdit && <AutoPanel key={`auto-${scene.sceneKey}`} scene={scene} auto={auto} projectId={projectId} versionId={versionId} />}
         {/* Keyed, so changing the order never resets a recording in progress. */}
         {scene.state === "current" ? [takes, recorder] : [recorder, takes]}
         {scene.state === "current" && <div>{next ? <Link href={href(next)} className={buttonClass()}>Next: {next.title}</Link> : done === scenes.length && <Link href={`/projects/${projectId}/voiceover`} className={buttonClass()}>Add the voice</Link>}</div>}

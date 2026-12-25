@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const script = <Link href={`/projects/${project.id}/storyboard`} className={buttonClass()}>Go to outline & script</Link>;
   return (
     <>
-      <PageHeader title="Record">{studio.status === "ready" ? "Record your screen one scene at a time. Any scene can be done again on its own." : project.name}</PageHeader>
+      <PageHeader title="Record">{studio.status === "ready" ? "Let Brag record each scene, or record it yourself. Any scene can be done again on its own." : project.name}</PageHeader>
       {studio.status === "no_script" && <EmptyState title="No script yet" action={script}>Your script says what to show in each scene. Write and approve it, then record here.</EmptyState>}
       {studio.status === "not_approved" && <EmptyState title="Approve your script first" action={script}>Version {studio.version} isn't approved yet. Recording starts from an approved script, so you only record scenes you'll use. Earlier takes are kept.</EmptyState>}
       {studio.status === "ready" && <CaptureStudio studio={studio} projectId={project.id} selected={String(scene)} />}

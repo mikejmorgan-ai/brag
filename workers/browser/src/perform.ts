@@ -16,6 +16,8 @@ export interface PerformOptions {
   writes: { open: boolean };
   /** When the recording began, so event times are measured from its first frame. */
   startedAt: number;
+  /** Keep the result on screen until the take is at least this long, so the narration has footage to play over. */
+  minMs?: number;
   signal: AbortSignal;
   log(type: string, message: string): Promise<void>;
 }
@@ -174,7 +176,7 @@ export async function performScene(o: PerformOptions): Promise<Performed> {
     if (box) events.push({ type: "highlight", startMs: now(), target, box });
   }
   const startMs = now();
-  await pause(PACE.result);
+  await pause(Math.max(PACE.result, (o.minMs ?? 0) - (now() - readyMs)));
   events.push({ type: "hold", startMs, endMs: now(), reason: "post_result" });
   return { events, readyMs };
 }
