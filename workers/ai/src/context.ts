@@ -11,6 +11,8 @@ export interface PlanContext {
   origins: string[];
   evidence: Evidence[]; pages: PageFacts[];
   workflows: { name: string; steps: string[]; evidence: string[] }[];
+  /** Public pages the founder linked, such as their marketing site. */
+  references?: { url: string; title: string; text: string }[];
 }
 
 const MAX_FINDINGS = 150, MAX_PAGES = 20;
@@ -19,13 +21,14 @@ const facts = z.object({
   controls: z.array(z.object({ role: z.string(), name: z.string() })).catch([]), inputs: z.array(z.object({ label: z.string() })).catch([]),
   outputs: z.array(z.string()).catch([]), emptyStates: z.array(z.string()).catch([]),
 }).catch({ headings: [], navigation: [], controls: [], inputs: [], outputs: [], emptyStates: [] });
+const links = z.array(z.object({ url: z.string(), title: z.string(), text: z.string() })).catch([]);
 const readFailed = () => new JobError("read_failed", "The project couldn't be read.", true);
 
-export async function loadContext(db: Db, job: Job, need: "evidence" | "anything"): Promise<PlanContext> {
+export async function loadContext(db: Db, job: Job, need: "evidence" | "anything", readFrom = job.project_id): Promise<PlanContext> {
   const [project, row, last] = await Promise.all([
     db.from("projects").select("name").eq("id", job.project_id).eq("workspace_id", job.workspace_id).maybeSingle(),
     db.from("project_briefs").select().eq("project_id", job.project_id).maybeSingle(),
-    db.from("jobs").select("id").eq("project_id", job.project_id).eq("kind", "explore").eq("status", "completed").order("finished_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("jobs").select("id").eq("project_id", readFrom).eq("workspace_id", job.workspace_id).eq("kind", "explore").eq("status", "completed").order("finished_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (project.error || row.error || last.error) throw readFailed();
   if (!project.data || !row.data) throw new JobError("project_missing", "This project no longer exists.");
@@ -36,7 +39,8 @@ export async function loadContext(db: Db, job: Job, need: "evidence" | "anything
     callToAction: b.call_to_action, authorizedOrigins: b.authorized_origins, allowedMutations: z.array(allowedMutation).catch([]).parse(b.allowed_mutations), pronunciations: [],
     vision: b.vision, surpriseMe: b.surprise_me, sourceBrief: b.source_brief,
   };
-  const base = { brief, video: readVideoPlan(b.video_plan), projectName: project.data.name, origins: b.authorized_origins };
+  const references = links.parse(b.reference_links).filter((l) => l.text).slice(0, 8);
+  const base = { brief, video: readVideoPlan(b.video_plan), references, projectName: project.data.name, origins: b.authorized_origins };
   if (!last.data) { if (need === "evidence") throw new BlockedError("no_evidence"); return { ...base, evidence: [], pages: [], workflows: [] }; }
 
   // Only the newest assessment counts: older pages may no longer look like this.

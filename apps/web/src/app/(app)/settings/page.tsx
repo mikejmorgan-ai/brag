@@ -8,6 +8,8 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function Settings() {
   const ctx = await getContext();
   const workers = await getWorkers(ctx);
+  // The team sees which part is down and why. Everyone else sees whether each step works.
+  const team = ctx.mode === "live" && !!(await ctx.db.rpc("am_team")).data;
   const state = (kinds: readonly JobKind[]): [ok: boolean, text: string] => {
     const w = kinds.map((k) => workers.find((x) => x.kind === k));
     if (w.length && w.every((x) => x?.online)) return [true, "Worker online"];
@@ -26,8 +28,8 @@ export default async function Settings() {
   ];
   return (
     <>
-      <PageHeader title="Settings and integrations">Live status, checked when this page loads. Keys are kept on the server and are never shown here.</PageHeader>
-      <ul className="panel divide-y divide-line">{rows.map(([name, by, [on, text]]) => <li key={name} className="grid gap-1 px-6 py-5 sm:grid-cols-[1fr_1.4fr] sm:gap-6"><div><h2 className="font-semibold">{name}</h2><p className="text-sm text-muted">{by}</p></div><p className={on ? "text-ok" : "text-warn"}><strong className="font-semibold">{on ? "Ready" : "Blocked"}</strong><span className="text-muted">. {text}</span></p></li>)}</ul>
+      <PageHeader title={team ? "Settings and integrations" : "Settings"}>{team ? "Live status, checked when this page loads. Keys are kept on the server and are never shown here." : "What's working right now, checked when this page loads."}</PageHeader>
+      <ul className="panel divide-y divide-line">{(team ? rows : rows.filter(([name]) => name !== "Database and sign-in" && name !== "Google sign-in")).map(([name, by, [on, text]]) => <li key={name} className="grid gap-1 px-6 py-5 sm:grid-cols-[1fr_1.4fr] sm:gap-6"><div><h2 className="font-semibold">{name}</h2>{team && <p className="text-sm text-muted">{by}</p>}</div><p className={on ? "text-ok" : "text-warn"}><strong className="font-semibold">{on ? "Ready" : team ? "Blocked" : "Taking longer than usual"}</strong>{team && <span className="text-muted">. {text}</span>}</p></li>)}</ul>
     </>
   );
 }

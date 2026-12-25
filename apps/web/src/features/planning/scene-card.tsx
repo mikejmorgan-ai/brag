@@ -79,8 +79,8 @@ function Rewrite({ sceneKey, n, projectId, versionId, dirty, busy, worker }: Rew
   return (
     <details><summary className="text-sm font-medium text-muted">Rewrite this scene with AI</summary>
       <div className="mt-3 space-y-3">
-        {worker.blocked ? <p className="text-sm text-warn">The AI worker isn&apos;t set up yet. You can edit this scene yourself.</p> : <>
-          <Field id={id} label="What should change?" hint={why ?? (worker.online ? "Other scenes stay as they are." : "No AI worker is online, so this will wait in the queue.")}>
+        {worker.blocked ? <p className="text-sm text-warn">Rewriting isn&apos;t available right now. You can edit this scene yourself.</p> : <>
+          <Field id={id} label="What should change?" hint={why ?? (worker.online ? "Other scenes stay as they are." : "This may take longer than usual right now.")}>
             <textarea id={id} className="field" rows={2} maxLength={500} value={ask} placeholder="Shorter, and mention the search box" aria-describedby={`${id}-hint`} onChange={(e) => setAsk(e.target.value)} /></Field>
           <StartJobButton label={`Rewrite scene ${n}`} variant="secondary" disabled={!!why} projectId={projectId} kind="regenerate_scene" payload={{ parentVersionId: versionId, sceneKey, instruction: ask.trim() }} /></>}
       </div>

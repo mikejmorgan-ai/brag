@@ -33,7 +33,7 @@ export async function VoiceoverPage({ ctx, project }: { ctx: AppContext; project
       {header(ready && needed.length > 0 && <GenerateAll projectId={project.id} versionId={p.version.id} voiceId={p.brief.voiceId} scenes={needed.map((s) => s.key)} label={`Generate ${needed.length} ${needed.length === 1 ? "scene" : "scenes"}`} />)}
       {!p.version.approved && <ApprovalNotice projectId={project.id} what="Narration can only be generated from an approved script." />}
       {worker.unavailable && <div className="mb-8"><Blocked code={worker.unavailable as BlockedCode} /></div>}
-      {!worker.unavailable && !online && <div className="mb-8"><Notice tone="blocked" title="No media worker is online">Anything you start will wait in the queue until one is.</Notice></div>}
+      {!worker.unavailable && !online && <div className="mb-8"><Notice tone="info" title="This may take longer than usual">You can start now. Your request is saved, and you can leave and come back.</Notice></div>}
 
       <section aria-labelledby="voice-heading" className="panel mb-10 p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

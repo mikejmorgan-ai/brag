@@ -9,8 +9,10 @@ export const jobPayloads = {
   explore: z.object({ connectionId: uuid, limits: explorationLimits }),
   plan_concepts: z.object({}),
   /** No concept means drafting straight from the brief, plus whatever Brag has read. */
-  draft_storyboard: z.object({ conceptId: uuid.nullable(), parentVersionId: uuid.nullable() }),
-  regenerate_scene: z.object({ parentVersionId: uuid, sceneKey: uuid, instruction: z.string().max(500).default("") }),
+  /** fromProjectId: a video split off from another reuses what was read from the app there. */
+  draft_storyboard: z.object({ conceptId: uuid.nullable(), parentVersionId: uuid.nullable(), fromProjectId: uuid.optional() }),
+  /** With no sceneKey, the instruction is the founder's feedback on the whole script. */
+  regenerate_scene: z.object({ parentVersionId: uuid, sceneKey: uuid.nullable(), instruction: z.string().max(6000).default("") }),
   rehearse_scene: z.object({}),
   capture_scene: z.object({}),
   /** uploadPath is in the private "recordings" bucket, under <workspace>/<project>/. */

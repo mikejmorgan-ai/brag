@@ -50,7 +50,7 @@ const hostOf = (s: string) => { try { return new URL(/^https?:/i.test(s) ? s : `
 export interface Source { own: string; all: string }
 export function sourceText(ctx: PlanContext, extra = ""): Source {
   const b = ctx.brief, own = [ctx.projectName, b.audience, b.objective, b.primaryWorkflow, b.callToAction, ...b.featuresEmphasize, ...Object.values(ctx.video?.story ?? {}), ctx.video?.frustration ?? "", ...(ctx.video?.questions ?? []), extra].join("\n");
-  return { own, all: [own, ...ctx.evidence.filter((e) => e.status !== "inferred").map((e) => e.claim), ...ctx.pages.flatMap((p) => [p.title, ...p.headings, ...p.controls, ...p.text])].join("\n") };
+  return { own, all: [own, ...ctx.evidence.filter((e) => e.status !== "inferred").map((e) => e.claim), ...ctx.pages.flatMap((p) => [p.title, ...p.headings, ...p.controls, ...p.text]), ...(ctx.references ?? []).flatMap((r) => [r.title, r.text])].join("\n") };
 }
 export function unsupported(value: string, ctx: PlanContext, source: Source): string | null {
   const known = new Set(numbers(source.all)), lower = source.all.toLowerCase();
@@ -144,7 +144,7 @@ function settleScene(s: SceneDraft, ctx: PlanContext, source: Source, fallback: 
   const steps = keep(s.steps);
   const cited = [...new Set(s.evidence)].flatMap((a) => ctx.evidence.find((e) => e.alias === a) ?? []);
   let url = fallback;
-  if (startProblem(s.startUrl, ctx, fallback)) flag("The suggested start address was outside your app, so this scene starts at your app's address.");
+  if (startProblem(s.startUrl, ctx, fallback)) flag(`The start address asked for is outside your app, so this scene starts at ${fallback.slice(0, 200)}. To use another address, change it under Your app first.`);
   else { url = s.startUrl; if (url !== fallback && !ctx.pages.some((p) => p.url.split("#")[0] === url.split("#")[0])) flag("Brag hasn't seen this start address. Open it to check that it's right."); }
   for (const c of s.unsupportedClaims) if (c.trim()) flag(`Not backed by anything Brag saw: ${c.trim()}`);
   if (backingNote && !cited.some((e) => e.status !== "inferred")) flag(cited.length ? "This scene rests on a guess from the page's labels. Try the steps before you record." : "Nothing Brag saw backs this scene. Check that your app really does this.");
@@ -178,6 +178,25 @@ export function settleOutline(d: OutlineDraft, ctx: PlanContext, conceptId: stri
   if (!ctx.evidence.length) flags.push({ sceneKey: null, text: "Brag wrote this from your description only, without reading your app. Check that each step matches what you see." });
   const title = unsupported(d.title, ctx, source) ? ctx.projectName : d.title;
   return { board: { title, conceptId, scenes }, flags };
+}
+/** A whole-script revision. `position` names the scene being changed; null is a new one. */
+export const revisionDraft = z.object({ scenes: z.array(z.object({ position: z.number().int().nullable(), ...sceneFields })).min(1).max(16) });
+export type RevisionDraft = z.infer<typeof revisionDraft>;
+export const checkRevision = (d: RevisionDraft, current: SceneSpec[]): string[] => {
+  const used = d.scenes.flatMap((s) => s.position ?? []);
+  return used.some((n) => n < 1 || n > current.length) || new Set(used).size !== used.length ? [`Each position must be a different scene number from 1 to ${current.length}, or null for a new scene.`] : [];
+};
+/** Scenes the feedback left alone stay exactly as they were. Changed ones get the same checks as any rewrite. */
+export function settleRevision(d: RevisionDraft, ctx: PlanContext, current: SceneSpec[], feedback: string): { scenes: SceneSpec[]; flags: Flag[] } {
+  const flags: Flag[] = [], same = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+  const scenes = d.scenes.map(({ position, ...s }) => {
+    const old = position ? current[position - 1] : undefined;
+    if (old && s.title === old.title && s.goal === old.goal && s.narration === old.narration && s.startUrl === old.start.url && s.claimsOutcome === old.claimsOutcome && same(s.steps, old.steps) && same(s.onScreenText, old.onScreenText)) return old;
+    if (old) { const r = settleRewrite(s, ctx, old, feedback); flags.push(...r.flags); return r.scene; }
+    const key = randomUUID(), base = settleScene(s, ctx, sourceText(ctx, feedback), ctx.brief.applicationUrl, key, flags);
+    return sceneSpec.parse({ ...base, sceneKey: key, mode: "guided" });
+  });
+  return { scenes, flags };
 }
 export function settleRewrite(d: SceneDraft, ctx: PlanContext, current: SceneSpec, instruction: string): { scene: SceneSpec; flags: Flag[] } {
   const flags: Flag[] = [], own = `${current.title}\n${current.goal}\n${current.narration}\n${current.onScreenText.join("\n")}\n${current.steps.join("\n")}\n${instruction}`;

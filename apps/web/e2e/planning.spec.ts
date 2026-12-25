@@ -53,7 +53,7 @@ const save = (page: Page) => page.getByRole("button", { name: "Save outline" });
 test("write, edit and approve an outline by hand, with no worker, provider or assessment", async ({ page, context }) => {
   const errors = watch(page), { url } = await newProject(page);
   await page.goto(`${url}/map`);
-  await expect(page.getByText("No worker is online for this step")).toBeVisible();
+  await expect(page.getByText("This may take longer than usual")).toBeVisible();
   await shot(page, "map-empty");
   await page.goto(`${url}/storyboard`);
   await expect(page.getByText("Brag suggests ideas only from what it has seen")).toBeVisible();
@@ -171,7 +171,7 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
   // A provider that isn't set up is named, and writing by hand stays open.
   const bare = await run("workers/ai/src/main.ts", /worker online/, { BRAG_LLM_PROVIDER: "", BRAG_LLM_MODEL: "" });
   await page.getByRole("link", { name: "Continue to the outline" }).click();
-  await expect(page.getByText("No AI planning provider is connected.")).toBeVisible();
+  await expect(page.getByText("This part of Brag isn't available right now.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Suggest ideas" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Start with a five-scene outline" })).toBeEnabled();
   await shot(page, "blocked");
@@ -185,6 +185,7 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
   await page.getByRole("button", { name: "Suggest ideas" }).click();
   await expect(page.getByText("These ideas come from Brag's built-in fixture")).toBeVisible({ timeout: 30_000 });
   await shot(page, "ideas");
+  await shot(page, "ideas-chosen");
   await page.getByRole("button", { name: /^Draft the outline from A first look/ }).click();
   await expect(page.getByText("Version 2, drafted by AI")).toBeVisible({ timeout: 30_000 });
   await expect(scene(page, 5).getByLabel("Narration")).toHaveValue(/Try Harbor today/);
@@ -208,26 +209,43 @@ test("read the fixture app, pick an idea, draft, rewrite a scene and approve", a
   await page.getByRole("button", { name: "Discard mine and show version 4" }).click();
   await expect(scene(page, 1).getByLabel("Narration")).toHaveValue(kept);
 
+  // Feedback on the whole script, all in one box.
+  await page.getByLabel("Your feedback on the script").fill("Where did it start?");
+  await page.getByRole("button", { name: "Rewrite the script" }).click();
+  await expect(scene(page, 1).getByLabel("Narration")).toHaveValue("Where did it start?", { timeout: 30_000 });
+  await scene(page, 1).getByLabel("Narration").fill(kept);
+  await save(page).click(); await expect(page.getByText("Saved as version 6")).toBeVisible();
+
   // A scene nothing backs is flagged until its wording changes.
   await page.getByRole("button", { name: "Add scene" }).click();
   await scene(page, 6).getByLabel("Title").fill("Exports");
   await scene(page, 6).getByLabel("What this scene shows").fill("Export the list");
   await page.getByLabel("Step 1 of scene 6", { exact: true }).fill("Open the export menu");
-  await save(page).click(); await expect(page.getByText("Saved as version 5")).toBeVisible();
+  await save(page).click(); await expect(page.getByText("Saved as version 7")).toBeVisible();
   await scene(page, 6).getByText("Rewrite this scene with AI").click();
   await scene(page, 6).getByRole("button", { name: "Rewrite scene 6" }).click();
   const flag = scene(page, 6).getByText("Nothing Brag saw backs this scene.");
   await expect(flag).toBeVisible({ timeout: 30_000 }); await shot(page, "flag");
   await scene(page, 6).getByLabel("Narration").fill("Take the list with you.");
   await expect(flag).toBeHidden();
-  await save(page).click(); await expect(page.getByText("Saved as version 7")).toBeVisible();
+  await save(page).click(); await expect(page.getByText("Saved as version 9")).toBeVisible();
 
   await page.getByRole("group", { name: "Confirm what your recording will show" }).getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Approve version 7" }).click();
+  await page.getByRole("button", { name: "Approve version 9" }).click();
   await expect(page).toHaveURL(/\/capture/);
   await page.goto(`${url}/storyboard`);
-  await expect(page.getByText("Version 7 is approved")).toBeVisible();
+  await expect(page.getByText("Version 9 is approved")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 }); await fits(page); await shot(page, "draft-phone");
+
+  // Choosing every idea makes one video for each, with its own script.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByText("Ideas from your app").click();
+  await page.getByRole("button", { name: "Choose all 2" }).click();
+  await page.getByRole("button", { name: "Make 2 videos" }).click();
+  await shot(page, "two-videos");
+  await page.getByRole("link", { name: "Video 2" }).click();
+  await expect(page.getByText("Version 1, drafted by AI")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Outline & Script" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

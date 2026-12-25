@@ -12,5 +12,5 @@ export function AutoDraft({ projectId }: { projectId: string }) {
     void startJob({ projectId, kind: "draft_storyboard", idempotencyKey: projectId, payload: { conceptId: null, parentVersionId: null } })
       .then((r) => { if (r.ok) router.refresh(); else setError(r.error); }, () => setError("Brag couldn't be reached. Reload to try again."));
   }, [projectId, router]);
-  return error ? <Notice tone="error" title="The script couldn't be started">{error}</Notice> : <p role="status" className="text-muted">Starting your draft script…</p>;
+  return error ? <Notice tone="error" title="The script couldn't be started">{error}</Notice> : <Notice tone="info" title="Brag is writing your script">It will appear on this page when it&apos;s ready. You don&apos;t need to do anything.</Notice>;
 }

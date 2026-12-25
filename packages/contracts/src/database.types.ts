@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"project_briefs": {
                   Row: {
-                    "allowed_mutations": NonNullable<Json>,"application_url": string,"aspect_ratio": string,"audience": string,"authorized_origins": (string)[],"call_to_action": string,"duration_seconds": number,"features_emphasize": (string)[],"features_exclude": (string)[],"objective": string,"primary_workflow": string,"project_id": string,"source_brief": string,"surprise_me": boolean,"vision": string,"pronunciations": NonNullable<Json>,"tone": string,"updated_at": string,"video_plan": NonNullable<Json>,"voice_id": string,"workspace_id": string
+                    "allowed_mutations": NonNullable<Json>,"application_url": string,"aspect_ratio": string,"audience": string,"authorized_origins": (string)[],"call_to_action": string,"duration_seconds": number,"features_emphasize": (string)[],"features_exclude": (string)[],"objective": string,"primary_workflow": string,"project_id": string,"reference_links": NonNullable<Json>,"source_brief": string,"surprise_me": boolean,"vision": string,"pronunciations": NonNullable<Json>,"tone": string,"updated_at": string,"voice_id": string,"video_plan": NonNullable<Json>,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id": string,"source_brief"?: string,"surprise_me"?: boolean,"vision"?: string,"pronunciations"?: NonNullable<Json>,"tone"?: string,"updated_at"?: string,"video_plan"?: NonNullable<Json>,"voice_id"?: string,"workspace_id": string
+                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id": string,"reference_links"?: Json,"source_brief"?: string,"surprise_me"?: boolean,"vision"?: string,"pronunciations"?: NonNullable<Json>,"tone"?: string,"updated_at"?: string,"voice_id"?: string,"video_plan"?: NonNullable<Json>,"workspace_id": string
                   }
                   Update: {
-                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id"?: string,"source_brief"?: string,"surprise_me"?: boolean,"vision"?: string,"pronunciations"?: NonNullable<Json>,"tone"?: string,"updated_at"?: string,"video_plan"?: NonNullable<Json>,"voice_id"?: string,"workspace_id"?: string
+                    "allowed_mutations"?: NonNullable<Json>,"application_url"?: string,"aspect_ratio"?: string,"audience"?: string,"authorized_origins"?: (string)[],"call_to_action"?: string,"duration_seconds"?: number,"features_emphasize"?: (string)[],"features_exclude"?: (string)[],"objective"?: string,"primary_workflow"?: string,"project_id"?: string,"reference_links"?: Json,"source_brief"?: string,"surprise_me"?: boolean,"vision"?: string,"pronunciations"?: NonNullable<Json>,"tone"?: string,"updated_at"?: string,"voice_id"?: string,"video_plan"?: NonNullable<Json>,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -667,6 +667,8 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "am_team":
+{ Args: Record<PropertyKey, never>; Returns: boolean },
             "am_reviewer":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
