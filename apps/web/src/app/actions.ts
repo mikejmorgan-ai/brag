@@ -6,6 +6,8 @@ import { z } from "zod";
 import { DestinationError, parseApplicationUrl } from "@brag/security";
 import { brandKit, fundingSubmission, jobPayloads, projectBrief, type JobKind } from "@brag/contracts";
 import { supabaseConfig } from "@/lib/config";
+import { homePage, sniffImage } from "@/features/brands/scan";
+import { fetchPage, storeLogo } from "@/features/brands/server";
 import { fromBrief } from "@/lib/projects";
 import { dbError, fail, invalid, ok, SAMPLE_READ_ONLY, type ActionResult } from "@/lib/result";
 import { createDb, getContext } from "@/lib/session";
@@ -117,30 +119,29 @@ export async function saveBrandKit(id: string | null, _: unknown, form: FormData
   const input = brandKit.safeParse(Object.fromEntries(form));
   if (!input.success) return invalid(input.error);
   const b = input.data;
-  const row: { name: string; primary_color: string; background_color: string; text_color: string; opening_line: string; closing_line: string; logo_path?: string } =
-    { name: b.name, primary_color: b.primaryColor, background_color: b.backgroundColor, text_color: b.textColor, opening_line: b.openingLine, closing_line: b.closingLine };
-  const logo = form.get("logo");
+  const website = b.website ? homePage(b.website) : "";
+  if (website === null) return fail("Check the highlighted fields.", { website: "Enter a website, such as example.com." });
+  const row: { name: string; website: string; primary_color: string; background_color: string; text_color: string; opening_line: string; closing_line: string; logo_path?: string } =
+    { name: b.name, website, primary_color: b.primaryColor, background_color: b.backgroundColor, text_color: b.textColor, opening_line: b.openingLine, closing_line: b.closingLine };
+  const logo = form.get("logo"), suggested = form.get("logoUrl");
   if (logo instanceof File && logo.size > 0) {
     if (logo.size > 2 * 1024 * 1024) return fail("Check the highlighted fields.", { logo: "Use an image under 2 MB." });
     const bytes = new Uint8Array(await logo.arrayBuffer());
-    const type = sniffImage(bytes);
-    if (!type) return fail("Check the highlighted fields.", { logo: "Use a PNG, JPEG or WebP image." });
-    const path = `${ctx.workspaceId}/${randomUUID()}.${type.split("/")[1]}`;
-    const up = await ctx.db.storage.from("brand").upload(path, bytes, { contentType: type });
-    if (up.error) return fail("The logo couldn't be uploaded. Try again.");
+    if (!sniffImage(bytes)) return fail("Check the highlighted fields.", { logo: "Use a PNG, JPEG or WebP image." });
+    const path = await storeLogo(ctx, bytes);
+    if (!path) return fail("The logo couldn't be uploaded. Try again.");
     row.logo_path = path;
+  } else if (typeof suggested === "string" && suggested) {
+    // A suggestion that can't be fetched again doesn't block saving the brand.
+    const found = await fetchPage(suggested.slice(0, 2048), { maxBytes: 300_000 }).catch(() => null);
+    const path = found?.status === 200 ? await storeLogo(ctx, found.body) : null;
+    if (path) row.logo_path = path;
   }
   const r = id ? await ctx.db.from("brand_kits").update(row).eq("id", id).select("id") : await ctx.db.from("brand_kits").insert({ ...row, workspace_id: ctx.workspaceId }).select("id");
   if (r.error) return dbError(r.error);
-  if (!r.data.length) return fail("You don't have permission to change this brand kit.");
+  if (!r.data.length) return fail("You don't have permission to change this brand.");
   revalidatePath("/brand");
   return ok(null, "Saved");
-}
-function sniffImage(b: Uint8Array): string | null {
-  const at = (i: number, s: string) => [...s].every((c, j) => b[i + j] === c.charCodeAt(0));
-  if (b[0] === 0x89 && at(1, "PNG")) return "image/png";
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
-  return at(0, "RIFF") && at(8, "WEBP") ? "image/webp" : null;
 }
 export async function deleteBrandKit(id: string): Promise<void> {
   const ctx = await getContext();

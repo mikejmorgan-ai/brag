@@ -23,7 +23,7 @@ export function MainNav({ reviewer }: { reviewer: boolean }) {
         <Item href={`${p}/voiceover`} icon={Mic} label="Voiceover" />
         <Item href={`${p}/review`} icon={Clapperboard} label="Review & Export" />
       </div>}
-      <Item href="/brand" icon={Palette} label="Brand Kit" />
+      <Item href="/brand" icon={Palette} label="Brands" />
       {reviewer && <Item href="/submissions" icon={Inbox} label="Submissions" />}
       <Item href="/settings" icon={Settings} label="Settings" />
     </nav>

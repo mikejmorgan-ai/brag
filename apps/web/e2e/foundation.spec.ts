@@ -21,7 +21,7 @@ test("create, edit and reopen a project; other tenants can't open it", async ({ 
   await page.goto("/brand");
   await page.getByLabel("Name").fill("Northline");
   await page.getByLabel("Opening line").fill("Meet Northline");
-  await page.getByRole("button", { name: "Create brand kit" }).click();
+  await page.getByRole("button", { name: "Create brand" }).click();
   await expect(page.locator("summary", { hasText: "Northline" })).toBeVisible();
   await shot(page, "brand");
 
@@ -37,7 +37,7 @@ test("create, edit and reopen a project; other tenants can't open it", async ({ 
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "northline.com" })).toBeVisible();
   await page.getByText("More options").click();
-  await page.getByLabel("Brand kit").selectOption({ label: "Northline" });
+  await page.getByLabel("Brand", { exact: true }).selectOption({ label: "Northline" });
   const url = page.url();
 
   await page.getByLabel("What should the video show?").fill("Send a proposal");
