@@ -16,6 +16,11 @@ export interface BrowserSession {
   close(): Promise<void>;
 }
 
+/** What Chromium may read from the worker's environment. It opens other people's pages, so it gets none of our keys. */
+const BROWSER_ENV = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ", "FONTCONFIG_PATH", "FONTCONFIG_FILE"];
+export const browserEnv = (env: Record<string, string | undefined> = process.env): Record<string, string> =>
+  Object.fromEntries(BROWSER_ENV.flatMap((k) => (env[k] === undefined ? [] : [[k, env[k]]])));
+
 const strip = (u: string) => u.split(/[?#]/)[0]!.slice(0, 300);
 
 /**
@@ -32,6 +37,7 @@ export async function openSession(options: SessionOptions): Promise<BrowserSessi
     proxy = await startEgressProxy(policy, options.resolver);
     browser = await chromium.launch({
       proxy: { server: proxy.url },
+      env: browserEnv(),
       // Chromium's own sandbox stays on; the container must allow user namespaces.
       chromiumSandbox: process.env.BRAG_CHROMIUM_SANDBOX !== "off",
       args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-background-networking"],

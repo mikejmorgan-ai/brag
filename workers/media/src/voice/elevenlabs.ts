@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { JobError, type SpeechRequest, type SpeechResult, type TtsProvider, type Voice } from "@brag/contracts";
+import { APPROVED_VOICES, isApprovedVoice, JobError, type SpeechRequest, type SpeechResult, type TtsProvider, type Voice } from "@brag/contracts";
 import { wordsFromCharacters } from "./align.ts";
 
 /**
@@ -12,12 +12,6 @@ const OUTPUT_FORMAT = "mp3_44100_128"; // The documented default. Higher rates n
  * 0.7 to 1.2 on the Multilingual v2 and Flash v2.5 models. Style is for Multilingual v2; Flash doesn't take it.
  */
 export const voiceSettings = (model: string) => ({ stability: 0.4, similarity_boost: 0.8, speed: 1.1, ...(model === "eleven_multilingual_v2" ? { style: 0.35, use_speaker_boost: true } : {}) });
-/** The narrators the owner picked, offered first. The first is the default. */
-export const FEATURED_VOICES = [
-  { id: "6F5Zhi321D3Oq7v1oNT4", name: "Hank, deep and engaging narrator" },
-  { id: "UgBBYS2sOqTuMpoF3BR0", name: "Mark" },
-  { id: "kdmDKE6EkgrWrrykO9Qt", name: "Alexandra" },
-] as const;
 const MAX_BODY = 40 * 1024 * 1024;
 const numbers = z.array(z.number());
 const speech = z.object({
@@ -58,12 +52,13 @@ export class ElevenLabsProvider implements TtsProvider {
       token = r.data.has_more ? r.data.next_page_token ?? null : null;
       if (!token) break;
     }
-    // Offered even when the account doesn't list one yet; using it then says plainly that it isn't available.
-    const featured = FEATURED_VOICES.map((f) => ({ language: "en", previewUrl: null, ...out.find((v) => v.id === f.id), ...f }));
-    return [...featured, ...out.filter((v) => !FEATURED_VOICES.some((f) => f.id === v.id))];
+    // Only the approved narrators leave here, offered even when the account doesn't list one yet; using it then says so.
+    return APPROVED_VOICES.map((f) => ({ language: "en", previewUrl: null, ...out.find((v) => v.id === f.id), ...f }));
   }
 
   async synthesize({ text, voiceId, signal }: SpeechRequest): Promise<SpeechResult> {
+    // The voice id comes from the user's request, so it is checked here, where the key is used.
+    if (!isApprovedVoice(voiceId)) throw new JobError("tts_voice_unavailable", "That voice isn't available any more. Choose another one.");
     const { json, headers } = await this.#call(`/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`,
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, model_id: this.#o.model, voice_settings: voiceSettings(this.#o.model) }) }, signal);
     const r = speech.safeParse(json);

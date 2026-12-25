@@ -4,8 +4,9 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ElevenLabsProvider, voiceSettings, FEATURED_VOICES } from "../src/voice/elevenlabs.ts";
+import { ElevenLabsProvider, voiceSettings } from "../src/voice/elevenlabs.ts";
 import { FixtureTtsProvider } from "../src/voice/fixture.ts";
+import { APPROVED_VOICES } from "@brag/contracts";
 import { createTtsProvider, ttsUnavailable } from "../src/voice/provider.ts";
 import { children, hasMediaTools, run } from "../src/media/run.ts";
 import { mediaUnavailable } from "../src/worker.ts";
@@ -22,14 +23,14 @@ afterAll(() => { server.closeAllConnections(); server.close(); });
 beforeEach(() => { seen.length = 0; });
 const json = (status: number, body: unknown, headers = {}): Reply => (_q, _b, res) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(typeof body === "string" ? body : JSON.stringify(body)); };
 const make = (o = {}) => new ElevenLabsProvider({ apiKey: "test-key", model: "test-model", baseUrl: base, ...o });
-const say = (p = make(), signal = new AbortController().signal) => p.synthesize({ text: "Hi you", voiceId: "a/b?c", signal });
+const say = (p = make(), signal = new AbortController().signal) => p.synthesize({ text: "Hi you", voiceId: APPROVED_VOICES[0].id, signal });
 const good = { audio_base64: Buffer.alloc(400, 7).toString("base64"), alignment: { characters: [..."Hi you"], character_start_times_seconds: [0, 0.1, 0.2, 0.3, 0.4, 0.5], character_end_times_seconds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] } };
 
 describe("ElevenLabs adapter", () => {
   it("sends the documented request and returns real word times", async () => {
     reply = json(200, good, { "character-cost": "12" });
     const r = await say();
-    expect(seen[0]).toMatchObject({ url: "/v1/text-to-speech/a%2Fb%3Fc/with-timestamps?output_format=mp3_44100_128", key: "test-key" });
+    expect(seen[0]).toMatchObject({ url: `/v1/text-to-speech/${APPROVED_VOICES[0].id}/with-timestamps?output_format=mp3_44100_128`, key: "test-key" });
     expect(JSON.parse(seen[0]!.body)).toEqual({ text: "Hi you", model_id: "test-model", voice_settings: { stability: 0.4, similarity_boost: 0.8, speed: 1.1 } });
     expect(voiceSettings("eleven_multilingual_v2")).toMatchObject({ speed: 1.1, style: 0.35 });
     expect(r).toMatchObject({ mimeType: "audio/mpeg", characters: 6, estimatedCostUsd: null, config: { model: "test-model", outputFormat: "mp3_44100_128", billedCharacters: 12 } });
@@ -41,16 +42,18 @@ describe("ElevenLabs adapter", () => {
     reply = json(200, { ...good, alignment: null });
     expect((await say()).alignment).toBeNull();
   });
-  it("lists every page of voices", async () => {
-    reply = (q, b, res) => json(200, q.url!.includes("next_page_token=n2") ? { voices: [{ voice_id: "2", name: "B", preview_url: null }], has_more: false, next_page_token: null }
-      : { voices: [{ voice_id: "1", name: "A", verified_languages: [{ language: "en" }], preview_url: "https://x.example/a.mp3" }], has_more: true, next_page_token: "n2" })(q, b, res);
-    expect((await make().listVoices(new AbortController().signal)).slice(FEATURED_VOICES.length)).toEqual([{ id: "1", name: "A", language: "en", previewUrl: "https://x.example/a.mp3" }, { id: "2", name: "B", language: null, previewUrl: null }]);
-  });
-  it("offers the owner's narrators first, Hank as the default, without listing one twice", async () => {
-    reply = json(200, { voices: [{ voice_id: "9", name: "Other" }, { voice_id: FEATURED_VOICES[1].id, name: "Mark - long library name", preview_url: "https://x.example/m.mp3" }], has_more: false });
+  it("lists only the approved narrators, Hank as the default, whatever else the account holds", async () => {
+    reply = (q, b, res) => json(200, q.url!.includes("next_page_token=n2")
+      ? { voices: [{ voice_id: APPROVED_VOICES[1].id, name: "Mark - long library name", verified_languages: [{ language: "en" }], preview_url: "https://x.example/m.mp3" }], has_more: false }
+      : { voices: [{ voice_id: "cloned-voice", name: "Private clone" }], has_more: true, next_page_token: "n2" })(q, b, res);
     const list = await make().listVoices(new AbortController().signal);
-    expect(list.map((v) => v.name)).toEqual(["Hank, deep and engaging narrator", "Mark", "Alexandra", "Other"]);
+    expect(list.map((v) => v.name)).toEqual(["Hank, deep and engaging narrator", "Mark", "Alexandra"]);
     expect(list[1]!.previewUrl).toBe("https://x.example/m.mp3");
+  });
+  it("never sends a voice that isn't approved to the provider", async () => {
+    reply = json(200, good);
+    await expect(make().synthesize({ text: "Hi you", voiceId: "cloned-voice", signal: new AbortController().signal })).rejects.toMatchObject({ code: "tts_voice_unavailable" });
+    expect(seen).toHaveLength(0);
   });
   it.each([
     [401, { detail: { status: "invalid_api_key", message: "Invalid API key test-key" } }, "tts_unauthorized", false],

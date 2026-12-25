@@ -24,6 +24,8 @@ Next.js on Vercel ── Supabase (Auth, Postgres + RLS, private Storage)
 | FFmpeg runs as a separate process on our servers | Common builds are GPL because of x264. We don't distribute the binary or link to it. H.264 may involve patent licensing for commercial use; get legal advice before selling at volume. |
 | Planning providers: Claude, Gemini, Grok, DeepSeek | One adapter interface; the operator picks one by environment variable. |
 | ElevenLabs is the only narration voice | The owner rejected robotic synthesizers. Tests use beeps, and nothing falls back to a built-in voice. |
+| Only approved provider voices (`APPROVED_VOICES`) can be listed or used | The provider account belongs to the operator and may hold private or cloned voices. The media worker enforces it. |
+| Chromium starts with a short list of environment variables | It opens strangers' pages, so it gets no keys. All workers still share one container and user, so this is not full isolation. |
 | TypeScript 6.0 | `typescript-eslint` doesn't support 7 yet. |
 | Playwright pinned to 1.63.0 | Must match the browser build in the worker image. |
 | Brag records the app itself (being built); founder recording is a temporary fallback | The product requirement. Sign-in uses a demo account the user provides for that purpose, never a real customer account. |
