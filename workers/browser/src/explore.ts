@@ -21,7 +21,7 @@ const canonical = (href: string) => { const u = new URL(href); return u.origin +
 /** One example of each kind of page is enough: /contacts/1 and /contacts/2 show the same thing. */
 const shape = (href: string) => { const u = new URL(href); return u.origin + u.pathname.replace(/\/(\d+|[0-9a-f]{8}-[0-9a-f-]{27,}|[0-9a-f]{16,})(?=\/|$)/gi, "/*").replace(/(.)\/$/, "$1"); };
 
-export const browserUnavailable = async (): Promise<Partial<Record<JobKind, BlockedCode>>> => (existsSync(chromium.executablePath()) ? {} : { explore: "browser_unavailable" });
+export const browserUnavailable = async (): Promise<Partial<Record<JobKind, BlockedCode>>> => (existsSync(chromium.executablePath()) ? {} : { explore: "browser_unavailable", rehearse_scene: "browser_unavailable", capture_scene: "browser_unavailable" });
 
 export function createExploreHandler(options: { resolver?: Resolver } = {}) {
   return async function explore(ctx: Ctx) {

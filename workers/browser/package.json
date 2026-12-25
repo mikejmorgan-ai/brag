@@ -1,5 +1,5 @@
 { "name": "@brag/worker-browser", "version": "0.0.0", "private": true, "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "typecheck": "tsc -p .", "start": "tsx src/main.ts" },
-  "dependencies": { "tsx": "^4", "@brag/contracts": "workspace:*", "@brag/jobs": "workspace:*", "@brag/security": "workspace:*", "@brag/browser": "workspace:*", "playwright": "1.63.0" },
+  "dependencies": { "tsx": "^4", "@brag/contracts": "workspace:*", "@brag/jobs": "workspace:*", "@brag/security": "workspace:*", "@brag/browser": "workspace:*", "@brag/worker-media": "workspace:*", "playwright": "1.63.0" },
   "devDependencies": { "@brag/demo-app": "workspace:*" } }

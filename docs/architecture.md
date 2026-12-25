@@ -26,5 +26,5 @@ Next.js on Vercel ── Supabase (Auth, Postgres + RLS, private Storage)
 | ElevenLabs is the only narration voice | The owner rejected robotic synthesizers. Tests use beeps, and nothing falls back to a built-in voice. |
 | TypeScript 6.0 | `typescript-eslint` doesn't support 7 yet. |
 | Playwright pinned to 1.63.0 | Must match the browser build in the worker image. |
-| Founders record their own screen | Works for apps behind a login without Brag ever holding a customer's credentials or session. |
-| Assessment reads public https pages only | Same reason. Founders can write the outline themselves. |
+| Brag records the app itself (being built); founder recording is a temporary fallback | The product requirement. Sign-in uses a demo account the user provides for that purpose, never a real customer account. |
+| Assessment reads public https pages only | It never signs in. Founders can write the outline themselves. |
