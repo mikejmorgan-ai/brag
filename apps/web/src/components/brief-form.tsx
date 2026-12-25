@@ -2,13 +2,15 @@
 import { useState } from "react";
 import { DURATION_LIMITS, TONES, type ProjectBrief } from "@brag/contracts";
 import { saveProject } from "@/app/actions";
+import { Vision } from "@/features/brief/vision";
 import type { BrandView } from "@/lib/projects";
 import { ActionForm } from "./action-form";
 import { Button, Field, describedBy } from "./ui";
 
 const TONE_LABEL: Record<(typeof TONES)[number], string> = { clear: "Clear and calm", confident: "Confident", friendly: "Friendly", technical: "Technical" };
-export function BriefForm({ project, brandKits, brand }: { brand?: BrandView; project: { id: string; name: string; brandKitId: string | null; brief: ProjectBrief } | null; brandKits: BrandView[] }) {
-  const b = project?.brief;
+export interface Draft { name: string; brief: Partial<ProjectBrief>; newBrandKit: string | null }
+export function BriefForm({ project, brandKits, draft, brand }: { project: { id: string; name: string; brandKitId: string | null; brief: ProjectBrief } | null; brandKits: BrandView[]; draft?: Draft; brand?: BrandView }) {
+  const b: Partial<ProjectBrief> | undefined = project?.brief ?? draft?.brief;
   const [spoken, setSpoken] = useState(b?.pronunciations ?? []);
   return (
     <ActionForm action={saveProject.bind(null, project?.id ?? null)} submit={project ? "Save changes" : "Continue"}>
@@ -24,16 +26,19 @@ export function BriefForm({ project, brandKits, brand }: { brand?: BrandView; pr
               {text("applicationUrl", "Your app's web address", b?.applicationUrl ?? brand?.website ?? "", { type: "url", placeholder: "app.example.com" })}
               {text("primaryWorkflow", "What should the video show?", b?.primaryWorkflow ?? "", { area: true, placeholder: "Create an invoice, send it, and see it marked as paid", hint: "One workflow from start to result works best." })}
               {text("audience", "Who is it for?", b?.audience ?? "", { placeholder: "Owners of small service firms" })}
+              <Vision vision={b?.vision ?? ""} surpriseMe={b?.surpriseMe ?? false} error={e.vision} />
+              <input type="hidden" name="sourceBrief" value={b?.sourceBrief ?? ""} />
+              {draft?.newBrandKit && <label className="flex items-start gap-3"><input type="checkbox" name="createBrandKit" value="on" defaultChecked className="mt-1.5" /><span>Also create the brand <b>{draft.newBrandKit}</b> from your AI&apos;s answer<span className="block text-sm text-muted">Used if no other brand is picked under More options.</span></span></label>}
             </div>
-            <details className="mt-8 border-t border-line pt-6" open={Object.keys(e).some((k) => !["applicationUrl", "primaryWorkflow", "audience"].includes(k))}>
+            <details className="mt-8 border-t border-line pt-6" open={!!draft || Object.keys(e).some((k) => !["applicationUrl", "primaryWorkflow", "audience", "vision"].includes(k))}>
             <summary className="text-lg font-semibold">More options</summary>
             <div className="mt-6">
             <fieldset className={group}><legend className="contents"><span className="text-lg font-semibold">The story</span></legend>
               <div className="space-y-5">
-                {text("name", "Project name", project?.name ?? "", { hint: "Uses your app's address if left blank." })}
+                {text("name", "Project name", project?.name ?? draft?.name ?? "", { hint: "Uses your app's address if left blank." })}
                 {text("objective", "What should viewers understand or do?", b?.objective ?? "", { area: true })}
-                {text("featuresEmphasize", "Features to emphasize", b?.featuresEmphasize.join("\n") ?? "", { area: true, hint: "One per line" })}
-                {text("featuresExclude", "Features or pages to leave out", b?.featuresExclude.join("\n") ?? "", { area: true, hint: "One per line" })}
+                {text("featuresEmphasize", "Features to emphasize", b?.featuresEmphasize?.join("\n") ?? "", { area: true, hint: "One per line" })}
+                {text("featuresExclude", "Features or pages to leave out", b?.featuresExclude?.join("\n") ?? "", { area: true, hint: "One per line" })}
                 {text("callToAction", "Call to action", b?.callToAction ?? "", { placeholder: "Start your free trial" })}
               </div></fieldset>
             <fieldset className={group}><legend className="contents"><span className="text-lg font-semibold">The video</span></legend>
@@ -43,7 +48,7 @@ export function BriefForm({ project, brandKits, brand }: { brand?: BrandView; pr
                 <Field id="tone" label="Tone"><select id="tone" name="tone" defaultValue={b?.tone ?? "clear"} className="field">{TONES.map((t) => <option key={t} value={t}>{TONE_LABEL[t]}</option>)}</select></Field>
                 <Field id="brandKitId" label="Brand"><select id="brandKitId" name="brandKitId" defaultValue={project?.brandKitId ?? brand?.id ?? ""} className="field"><option value="">None</option>{brandKits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
                 <input type="hidden" name="allowedMutations" value={JSON.stringify(b?.allowedMutations ?? [])} />
-                <input type="hidden" name="authorizedOrigins" value={b?.authorizedOrigins.join("\n") ?? ""} />
+                <input type="hidden" name="authorizedOrigins" value={b?.authorizedOrigins?.join("\n") ?? ""} />
                 <input type="hidden" name="voiceId" value={b?.voiceId ?? ""} />
               </div></fieldset>
             <fieldset className={group}><legend className="contents"><span className="text-lg font-semibold">Pronunciation</span></legend>

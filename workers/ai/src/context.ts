@@ -33,6 +33,7 @@ export async function loadContext(db: Db, job: Job, need: "evidence" | "anything
     applicationUrl: b.application_url, audience: b.audience, objective: b.objective, primaryWorkflow: b.primary_workflow, featuresEmphasize: b.features_emphasize,
     featuresExclude: b.features_exclude, durationSeconds: b.duration_seconds, aspectRatio: "16:9", tone: projectBrief.shape.tone.catch("clear").parse(b.tone), voiceId: b.voice_id,
     callToAction: b.call_to_action, authorizedOrigins: b.authorized_origins, allowedMutations: z.array(allowedMutation).catch([]).parse(b.allowed_mutations), pronunciations: [],
+    vision: b.vision, surpriseMe: b.surprise_me, sourceBrief: b.source_brief,
   };
   const base = { brief, projectName: project.data.name, origins: b.authorized_origins };
   if (!last.data) { if (need === "evidence") throw new BlockedError("no_evidence"); return { ...base, evidence: [], pages: [], workflows: [] }; }

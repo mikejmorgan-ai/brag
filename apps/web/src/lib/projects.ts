@@ -14,11 +14,13 @@ export const toBrief = (r: BriefRow): ProjectBrief => ({
   featuresEmphasize: r.features_emphasize, featuresExclude: r.features_exclude, durationSeconds: r.duration_seconds, aspectRatio: "16:9",
   tone: projectBrief.shape.tone.catch("clear").parse(r.tone), voiceId: r.voice_id, callToAction: r.call_to_action, authorizedOrigins: r.authorized_origins,
   allowedMutations: z.array(allowedMutation).catch([]).parse(r.allowed_mutations), pronunciations: pairs.catch([]).parse(r.pronunciations),
+  vision: r.vision, surpriseMe: r.surprise_me, sourceBrief: r.source_brief,
 });
 export const fromBrief = (b: ProjectBrief) => ({
   application_url: b.applicationUrl, audience: b.audience, objective: b.objective, primary_workflow: b.primaryWorkflow,
   features_emphasize: b.featuresEmphasize, features_exclude: b.featuresExclude, duration_seconds: b.durationSeconds, aspect_ratio: b.aspectRatio,
   tone: b.tone, voice_id: b.voiceId, call_to_action: b.callToAction, authorized_origins: b.authorizedOrigins, allowed_mutations: b.allowedMutations, pronunciations: b.pronunciations,
+  vision: b.vision, surprise_me: b.surpriseMe, source_brief: b.sourceBrief,
 });
 
 const SELECT = "id,name,brand_kit_id,updated_at,archived_at,project_briefs(*)" as const;
